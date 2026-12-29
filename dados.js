@@ -99,5 +99,10 @@
       .concat(xml.map(n => ({ nome: `nfe-${n.numero}.xml`, texto: N.paraXML(n) })), cte.map(c => ({ nome: `cte-${c.numero}.xml`, texto: N.cteXML(c) })));
     return { arquivos, gabarito: gabarito.sort(), leituras, corte };
   }
-  return { gerar };
+  // O que cada cliente fictício responde quando o agente pergunta se está tudo certo: 1 é sim, 2 é não. Um deles não responde.
+  const clientes = () => new Map(EXTRA.map((e, k) => {
+    const id = 'P' + (1101 + k), of = e.oferta === OFERTA, rota = k < 22; if (!of && !rota) return [id, '1'];
+    return [id, [18].includes(k) ? null : [1, 44, 48].includes(k) ? '1' : of ? '2, veio só uma capinha' : '2, ainda não chegou'];
+  }));
+  return { gerar, clientes };
 });

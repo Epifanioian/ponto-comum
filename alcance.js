@@ -5,19 +5,20 @@
   if (typeof module === 'object') module.exports = fabrica(require('./motor.js'));
   else raiz.Alcance = fabrica(raiz.Motor);
 })(this, function (M) {
-  const MIN = 3, MENOR = 5, CORTE_P = 0.05, dt = d => d.split('-').reverse().slice(0, 2).join('/');
+  const MIN = 3, MENOR = 5, CORTE_P = 0.05, TAXA = 0.1, // TAXA: fração mínima do grupo que reclama. Veio dos pedidos reais de 2017: grupo com 5% de queixas passava no teste, e os outros clientes estavam bem.
+     dt = d => d.split('-').reverse().slice(0, 2).join('/');
   const NOMES = {
     nao_recebido: ['Pedidos que não chegaram', 'não recebeu'], faltou_item: ['Entregas incompletas', 'recebeu faltando'], produto_errado: ['Produtos trocados ou com nome errado', 'recebeu errado'],
     avaria: ['Produtos com defeito', 'recebeu com defeito'], cobranca: ['Cobranças erradas', 'foi cobrado errado'], nota: ['Problemas com a nota fiscal', 'ficou sem a nota certa'],
   };
-  const TRACO = { oferta: v => `comprados na oferta “${v}”`, canal: v => `vendidos no ${v}`, produto: v => `de ${v}`, transportadora: v => `levados pela ${v}`, destino: v => `para ${v}`, envio: v => `enviados em ${dt(v)}` };
+  const TRACO = { oferta: v => `comprados na oferta “${v}”`, canal: v => `vendidos no ${v}`, vendedor: v => `do vendedor ${v}`, origem: v => `saídos de ${v}`, produto: v => `de ${v}`, transportadora: v => `levados pela ${v}`, destino: v => `para ${v}`, envio: v => `enviados em ${dt(v)}` };
 
   // Traços de cada pedido. Pedido cancelado fica fora da conta.
   function preparar(b) {
     const nota = new Map(), cte = new Map(), chave = new Map(b.notas.map(n => [n.chave, n.pedido]));
     for (const n of b.notas) if (M.papel(n) === 'venda' && !nota.has(n.pedido)) nota.set(n.pedido, n);
     for (const c of b.ctes || []) for (const k of c.chaves) if (chave.has(k) && !cte.has(chave.get(k))) cte.set(chave.get(k), c);
-    return b.pedidos.filter(p => p.status !== 'cancelado').map(p => ({ pedido: p.pedido, tracos: [['canal', p.canal], ['oferta', p.oferta], ...[...new Set(p.itens.map(i => i.nome))].map(x => ['produto', x]), ['transportadora', cte.get(p.pedido)?.transportadora || p.transportadora], ['destino', nota.get(p.pedido)?.ufDest || p.uf], ['envio', cte.get(p.pedido)?.data || p.envio]].filter(x => x[1]) }));
+    return b.pedidos.filter(p => p.status !== 'cancelado').map(p => ({ pedido: p.pedido, tracos: [['canal', p.canal], ['oferta', p.oferta], ['vendedor', p.vendedor], ['origem', p.origem], ...[...new Set(p.itens.map(i => i.nome))].map(x => ['produto', x]), ['transportadora', cte.get(p.pedido)?.transportadora || p.transportadora], ['destino', nota.get(p.pedido)?.ufDest || p.uf], ['envio', cte.get(p.pedido)?.data || p.envio]].filter(x => x[1]) }));
   }
 
   // Chance de ver "k" ou mais reclamações num grupo de "n", se elas estivessem espalhadas ao acaso (hipergeométrica).
@@ -29,22 +30,24 @@
     const g = new Map();
     const poe = (ts, id) => { const k = ts.map(t => t.join('=')).join(' + '); if (!g.has(k)) g.set(k, { tracos: ts, ids: new Set() }); g.get(k).ids.add(id); };
     for (const { pedido, tracos } of pop) tracos.forEach((a, i) => { poe([a], pedido); tracos.slice(i + 1).forEach(c => { if (c[0] !== a[0]) poe([a, c], pedido); }); });
-    return [...g.values()].filter(x => x.ids.size >= MENOR && x.ids.size < pop.length * 0.6);
+    const l = [...g.values()].filter(x => x.ids.size >= MENOR && x.ids.size < pop.length * 0.6);
+    // índice: em que grupos cada pedido está. Só olha os grupos em que alguém reclamou, e não todos.
+    l.de = new Map(); l.forEach((x, i) => { for (const p of x.ids) { if (!l.de.has(p)) l.de.set(p, []); l.de.get(p).push(i); } }); return l;
   }
 
   // entregue: pedidos que já constam como entregues, que não recebem aviso de atraso.
   // reclamou: Map(tipo -> Set de pedidos). bem: pedidos cujo cliente disse que está tudo certo. resolvido: já devolvidos ou estornados.
-  function buscar(pop, reclamou, { bem = new Set(), resolvido = new Set(), entregue = new Set(), min = MIN, corteP = CORTE_P } = {}) {
+  function buscar(pop, reclamou, { bem = new Set(), resolvido = new Set(), entregue = new Set(), min = MIN, corteP = CORTE_P, taxa = TAXA } = {}) {
     const gs = grupos(pop), N = pop.length, todos = new Set(pop.map(p => p.pedido)), sinais = [];
     for (const [tipo, ids] of reclamou) {
       let resta = new Set([...ids].filter(x => todos.has(x)));
       for (let volta = 0; volta < 3 && resta.size >= min; volta++) {
-        const K = resta.size; let melhor = null;
-        for (const g of gs) {
-          const quem = [...resta].filter(x => g.ids.has(x)), k = quem.length, n = g.ids.size; if (k < min) continue;
-          const dentro = k / n, fora = (K - k) / Math.max(1, N - n); if (dentro < fora * 3) continue;
+        const K = resta.size, conta = new Map(); let melhor = null; for (const p of resta) for (const i of gs.de.get(p) || []) conta.set(i, (conta.get(i) || 0) + 1);
+        for (const i of [...conta.keys()].sort((a, c) => a - c)) {
+          const g = gs[i], k = conta.get(i), n = g.ids.size; if (k < min) continue;
+          const dentro = k / n, fora = (K - k) / Math.max(1, N - n); if (dentro < fora * 3 || dentro < taxa) continue;
           const p = Math.min(1, acaso(k, n, K, N) * gs.length); // corrige por ter testado muitos grupos
-          if (p <= corteP && (!melhor || p < melhor.p * 0.999 || (p <= melhor.p * 1.001 && g.tracos.length < melhor.tracos.length))) melhor = { tipo, tracos: g.tracos, p, dentro, fora, n, quem, ids: g.ids, foraK: K - k, foraN: N - n };
+          if (p <= corteP && (!melhor || p < melhor.p * 0.999 || (p <= melhor.p * 1.001 && g.tracos.length < melhor.tracos.length))) melhor = { tipo, tracos: g.tracos, p, dentro, fora, n, quem: [...resta].filter(x => g.ids.has(x)), ids: g.ids, foraK: K - k, foraN: N - n };
         }
         if (!melhor) break;
         const outros = [...melhor.ids].filter(x => !ids.has(x)), pronto = x => resolvido.has(x) || (tipo === 'nao_recebido' && entregue.has(x)), livres = outros.filter(x => !bem.has(x) && !pronto(x));
@@ -82,7 +85,7 @@
     nao_recebido: 'Queremos confirmar a entrega do seu pedido. Ele já chegou?', faltou_item: 'Queremos conferir a sua entrega. Veio tudo o que você comprou?', produto_errado: 'Queremos conferir a sua entrega. O produto e o nome vieram como você pediu?',
     avaria: 'Queremos saber como chegou o seu produto. Ele está funcionando bem?', cobranca: 'Queremos conferir a sua cobrança. O valor está igual ao da compra?', nota: 'Queremos conferir a sua nota fiscal. Você recebeu a nota, e os dados estão certos?',
   };
-  const pergunta = (tipo, pedido, atendente = '') => `Olá!\n\n${PERGUNTA[tipo]}\n\nPedido ${pedido}\n\n${atendente ? atendente + '\nAtendimento' : 'Equipe de atendimento'}`;
+  const pergunta = (tipo, pedido, atendente = '') => `Olá!\n\n${PERGUNTA[tipo]} Responda 1 para sim ou 2 para não.\n\nPedido ${pedido}\n\n${atendente ? atendente + '\nAtendimento' : 'Equipe de atendimento'}`;
   function amostra(lista, n = 3) { const q = Math.min(n, lista.length); return Array.from({ length: q }, (_, i) => lista[Math.floor((i + 0.5) * lista.length / q)]); } // espalhada na lista, para não pegar só os primeiros
   function decidir(resp) { // lista de 'sim' (foi afetado), 'nao' (está bem) ou vazio (sem resposta)
     const sim = resp.filter(x => x === 'sim').length, nao = resp.filter(x => x === 'nao').length, n = sim + nao;
@@ -96,9 +99,9 @@
   function cobertura(b) { const pop = preparar(b); return /* oferta fica fora: pedido sem oferta é normal */ [['canal', 'canal'], ['produto', 'produto'], ['transportadora', 'transportadora'], ['destino', 'estado de destino'], ['envio', 'data de envio']].map(([k, nome]) => ({ k, nome, com: pop.filter(p => p.tracos.some(t => t[0] === k)).length, de: pop.length })); }
 
   // Mapa: divide os pedidos em quem tem os dois traços, só um deles ou nenhum. É o desenho dos círculos.
-  const ROTULO = { oferta: v => v, canal: v => v, produto: v => v, transportadora: v => v, destino: v => 'Para ' + v, envio: v => 'Enviados em ' + v.split('-').reverse().slice(0, 2).join('/') };
-  const OUTROS = { oferta: 'Outras compras', canal: 'Outros canais', produto: 'Outros produtos', transportadora: 'Outras transportadoras', destino: 'Outros destinos', envio: 'Outros dias' };
-  const UM = { oferta: 'uma oferta', canal: 'um canal', produto: 'um produto', transportadora: 'uma transportadora', destino: 'um destino', envio: 'um dia de envio' };
+  const ROTULO = { oferta: v => v, canal: v => v, vendedor: v => v, origem: v => 'De ' + v, produto: v => v, transportadora: v => v, destino: v => 'Para ' + v, envio: v => 'Enviados em ' + v.split('-').reverse().slice(0, 2).join('/') };
+  const OUTROS = { oferta: 'Outras compras', canal: 'Outros canais', vendedor: 'Outros vendedores', origem: 'Outras origens', produto: 'Outros produtos', transportadora: 'Outras transportadoras', destino: 'Outros destinos', envio: 'Outros dias' };
+  const UM = { oferta: 'uma oferta', canal: 'um canal', vendedor: 'um vendedor', origem: 'uma origem', produto: 'um produto', transportadora: 'uma transportadora', destino: 'um destino', envio: 'um dia de envio' };
   function mapa(b, leituras, s) {
     const recl = new Set(leituras.filter(l => l.r.problemas.some(p => p.tipo === s.tipo)).map(l => l.pedido)), av = new Set(s.avisar), tem = (p, t) => p.tracos.some(x => x[0] === t[0] && x[1] === t[1]);
     const m = { rotulos: s.tracos.map(([d, v]) => ROTULO[d](v)), dentro: [], so: s.tracos.length > 1 ? s.tracos.map((_, i) => ({ nome: OUTROS[s.tracos[1 - i][0]], pedidos: [] })) : [], fora: [], comum: s.tracos.map(([d]) => UM[d]).join(' e ') };
@@ -191,5 +194,38 @@
     }
     return T;
   }
-  return { prova, tarefas, mapa, cobertura, causa, acompanhar, DONO, linhaDoTempo, pergunta, amostra, decidir, simularTempo, MIN, NOMES, preparar, acaso, buscar, analisar, aviso, simular };
+  // Três formas de trabalhar, nos mesmos lotes sorteados e no mesmo ritmo de 10 dias:
+  // responder só quem reclama, avisar no primeiro sinal, ou fazer como o agente: perguntar a 3, esperar 2 confirmações e só então avisar.
+  // silencio: fração dos clientes consultados que não responde. Cada cliente recebe no máximo um aviso.
+  function comparar({ vezes = 30, pedidos = 1000, falha = 0.7, vai = 0.6, ruido = 0.02, dias = 10, silencio = 0.3, semente = 1 } = {}) {
+    const r = sorteio(semente), um = l => l[Math.floor(r() * l.length)], zero = () => ({ antes: 0, certos: 0, avisos: 0, engano: 0, lotesEngano: 0, decisoes: 0, perguntas: 0 }), T = { vezes, afetados: 0, reclamariam: 0, sinal: zero(), agente: zero() };
+    const vive = (pop, quando, tem, T1, comFalha) => {
+      for (const modo of ['sinal', 'agente']) {
+        const t = T1[modo], avisado = new Map(), cf = new Map(); let errou = 0;
+        for (let d = 1; d <= dias; d++) {
+          const rec = new Set([...quando].filter(x => x[1] <= d && !(avisado.get(x[0]) < x[1])).map(x => x[0]));
+          for (const s of buscar(pop, new Map([['nao_recebido', rec]]))) {
+            const livres = s.avisar.filter(p => !avisado.has(p)); if (!livres.length) continue; let v = 'avisar';
+            if (modo === 'agente') {
+              if (!cf.has(s.chave)) cf.set(s.chave, { ids: [], resp: {} }); const c = cf.get(s.chave); if (c.fim) continue;
+              for (const n of [3, 6]) if (c.ids.length < n && !['avisar', 'descartar'].includes(c.ids.length ? decidir(c.ids.map(p => c.resp[p])) : '')) { // quem não responde é trocado por outro, até 6
+                for (const p of amostra(livres.filter(p => !c.ids.includes(p)), Math.max(0, n - c.ids.length))) { c.ids.push(p); c.resp[p] = r() < silencio ? '' : tem(p) ? 'sim' : 'nao'; t.perguntas++; } }
+              v = decidir(c.ids.map(p => c.resp[p])); if (v === 'descartar') { c.fim = 1; continue; } if (v !== 'avisar') continue; if (!c.ok) { c.ok = 1; t.decisoes++; }
+            } else if (!cf.has(s.chave)) { cf.set(s.chave, 1); t.decisoes++; }
+            for (const p of livres) { avisado.set(p, d); if (comFalha) { t.avisos++; if (tem(p)) t.certos++; } else { t.engano++; errou = 1; } }
+          }
+        }
+        if (comFalha) for (const [p, d] of quando) if (tem(p) && avisado.get(p) < d) t.antes++;
+        t.lotesEngano += errou;
+      }
+    };
+    for (let v = 0; v < vezes; v++) {
+      const pop = loteDe(pedidos, um), alvo = alvoDe(pop, um), afet = new Set(pop.filter(p => dentroDe(p, alvo) && r() < falha).map(p => p.pedido)), quando = new Map();
+      for (const p of pop) if (afet.has(p.pedido) ? r() < vai : r() < ruido) quando.set(p.pedido, 1 + Math.floor(r() * dias));
+      T.afetados += afet.size; T.reclamariam += [...quando.keys()].filter(p => afet.has(p)).length; vive(pop, quando, p => afet.has(p), T, true);
+      const solto = new Map(); while (solto.size < quando.size) solto.set(um(pop).pedido, 1 + Math.floor(r() * dias)); const azar = new Set(pop.filter(() => r() < ruido).map(p => p.pedido)); vive(pop, solto, p => azar.has(p), T, false);
+    }
+    return T;
+  }
+  return { comparar, prova, tarefas, mapa, cobertura, causa, acompanhar, DONO, linhaDoTempo, pergunta, amostra, decidir, simularTempo, MIN, NOMES, preparar, acaso, buscar, analisar, aviso, simular };
 });

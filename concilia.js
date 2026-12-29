@@ -117,7 +117,7 @@
         l.data = iso(l.data);
         if (!l.data) throw new Error(`${nome}: a data do pedido ${l.pedido} não é válida. Use 2026-12-31 ou 31/12/2026.`);
         let p = mapa.get(l.pedido);
-        if (!p) { p = { pedido: l.pedido, canal: l.canal, data: l.data, status: /^cancel/i.test(l.status) ? 'cancelado' : l.status.toLowerCase(), frete: valor(l.frete), desconto: valor(l.desconto), previsto: l.frete_previsto ? valor(l.frete_previsto) : null, transportadora: l.transportadora || null, uf: l.uf ? l.uf.toUpperCase() : null, envio: iso(l.envio || '') || null, oferta: l.oferta || null, itens: [] }; mapa.set(l.pedido, p); b.pedidos.push(p); }
+        if (!p) { p = { pedido: l.pedido, canal: l.canal, data: l.data, status: /^cancel/i.test(l.status) ? 'cancelado' : l.status.toLowerCase(), frete: valor(l.frete), desconto: valor(l.desconto), previsto: l.frete_previsto ? valor(l.frete_previsto) : null, transportadora: l.transportadora || null, uf: l.uf ? l.uf.toUpperCase() : null, envio: iso(l.envio || '') || null, oferta: l.oferta || null, vendedor: l.vendedor || null, origem: l.origem ? l.origem.toUpperCase() : null, itens: [] }; mapa.set(l.pedido, p); b.pedidos.push(p); }
         p.itens.push({ cod: l.cod, nome: l.produto, qtd: valor(l.qtd), unit: valor(l.valor_unitario) });
       }
     }
