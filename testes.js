@@ -171,6 +171,11 @@ t('loja na página: sem trava publica o erro, com trava recusa, e só publica de
   for (const n of ruins) { assert.match(l.publicar(n, trava).motivos[0], /quantidade 2 no anúncio e 1 no cadastro|quantidade \d+ no anúncio e \d+ no cadastro/); for (const o of of().filter(o => o.oferta === n)) l.corrigir({ nome: n, cod: o.cod, campo: 'quantidade', valor: o.anuncio }); assert.equal(l.publicar(n, trava).publicada, true); }
   assert.equal(l.publicar('Não existe', trava).publicada, false); assert.throws(() => l.corrigir({ nome: ruins[0], cod: 'X', campo: 'quantidade', valor: 1 }));
 });
+t('gravação: a leitura real da IA passa no verificador, cobre o lote inteiro e chega ao mesmo alerta', () => {
+  const G = require('./gravacao.js'), ms = new Map(L.preparar(b).map(m => [m.id, m])); assert.equal(G.decisoes, 0); assert.equal(new Set([...G.certas.map(x => x.id), ...G.pessoa.map(x => x[0])]).size, b.mensagens.length);
+  for (const x of G.certas) assert.deepEqual(L.conferir(x, ms.get(x.id)), [], x.id);
+  const s = Q.analisar(b, G.certas.map(r => ({ pedido: ms.get(r.id).pedido, r }))); assert.deepEqual(s.map(x => x.avisar.length), [12, 9]);
+});
 t('regiões: separa a falha que é da rota da que só passa pelo estado', () => {
   const x = RG.resumo(b, lidR, SR), E = Object.fromEntries(x.estados.map(e => [e.uf, e])), pe = E.PE, sp = E.SP;
   assert.equal(x.estados[0].uf, 'PE'); assert.deepEqual([pe.casos, pe.pedidos, pe.acima, pe.alertas[0].local], [12, 26, true, true]); assert.deepEqual(pe.alertas[0].ufs, ['PE']);
@@ -318,6 +323,11 @@ await ta('quantidade: "veio só uma, falta a outra" é aceita dos dois jeitos, e
   assert.equal(await le('Faltou um copo', 3, { trecho: 'Faltou um copo', qtd_recebida: 1 }), undefined);
   assert.equal(await le('Cadê a outra capinha?', 2, { trecho: 'Cadê a outra capinha' }), undefined); // sem número no texto
 });
+await ta('leitura: entrega a resposta recusada a quem grava, sem mexer nela', async () => {
+  const msg = [{ id: 'a', texto: 'comprei 2 e na caixa só veio uma', comprou: [{ nome: 'Copo', qtd: 2 }] }], ruim = { id: 'a', problemas: [{ tipo: 'faltou_item', trecho: 'isto não está na mensagem', qtd_recebida: 1 }] }, boa = { id: 'a', problemas: [{ tipo: 'faltou_item', trecho: 'na caixa só veio uma', qtd_recebida: 1 }] };
+  let n = 0; const L1 = []; const r = await L.ler(msg, async () => [++n === 1 ? ruim : boa], { avisa: (...a) => L1.push(a) });
+  assert.equal(r.certas.size, 1); assert.equal(L1[0][3].size, 1); assert.deepEqual(L1[0][4].get('a'), ruim); assert.equal(L1[1][4].size, 0);
+});
 await ta('trava: a IA só traduz. Regra errada volta uma vez, trecho inventado cai, e explicação vaga vira pergunta', async () => {
   const tx = 'O kit da oferta foi cadastrado com 1 capinha, e a página vende 2.', certo = { pode: true, campo: 'quantidade', op: 'igual', trecho: 'cadastrado com 1 capinha' }, roda = async (...rs) => { let i = 0; const ps = []; return [await TV.propor(tx, 'Entregas incompletas', HT, OF, CT, async p => { ps.push(p); return rs[Math.min(i++, rs.length - 1)]; }), i, ps]; };
   assert.deepEqual((await roda(certo))[0], { campo: 'quantidade', op: 'igual', trecho: 'cadastrado com 1 capinha' });
@@ -341,7 +351,7 @@ await ta('integração: sistema opcional fora do ar vira aviso, e obrigatório f
 });
 await ta('servidor: entrega a página e o lote, e não entrega o resto da pasta', async () => {
   const s = await require('./servidor.js').criar(); await new Promise(ok => s.listen(0, '127.0.0.1', ok)); const u = 'http://127.0.0.1:' + s.address().port;
-  try { for (const [c, st] of [['/', 200], ['/motor.js', 200], ['/estilo.css', 200], ['/fontes/inter.woff2', 200], ['/imagens/relevo.jpg', 200], ['/imagens/brasil.webp', 200], ['/regioes.js', 200], ['/origem.js', 200], ['/loja.js', 200], ['/como-fiz.html', 200], ['/imagens/icone.svg', 200], ['/fontes/../servidor.js', 404], ['/api/lote', 200], ['/servidor.js', 404], ['/api/buscar.js', 404], ['/..%2f..%2fetc/passwd', 404], ['/README.md', 404]]) assert.equal((await fetch(u + c)).status, st, c); assert.equal((await fetch(u + '/api/lote', { method: 'POST' })).status, 405); }
+  try { for (const [c, st] of [['/', 200], ['/motor.js', 200], ['/estilo.css', 200], ['/fontes/inter.woff2', 200], ['/imagens/relevo.jpg', 200], ['/imagens/brasil.webp', 200], ['/regioes.js', 200], ['/origem.js', 200], ['/loja.js', 200], ['/gravacao.js', 200], ['/como-fiz.html', 200], ['/imagens/icone.svg', 200], ['/fontes/../servidor.js', 404], ['/api/lote', 200], ['/servidor.js', 404], ['/api/buscar.js', 404], ['/..%2f..%2fetc/passwd', 404], ['/README.md', 404]]) assert.equal((await fetch(u + c)).status, st, c); assert.equal((await fetch(u + '/api/lote', { method: 'POST' })).status, 405); }
   finally { s.closeAllConnections(); s.close(); }
 });
 const sobe = async o => { const s = await require('./servidor.js').criar(o); await new Promise(ok => s.listen(0, '127.0.0.1', ok)); const u = 'http://127.0.0.1:' + s.address().port; return { s, u, fim: () => new Promise(ok => { s.on('close', ok); s.closeAllConnections(); s.close(); }), vai: async (m, c, x, h) => { const r = await fetch(u + c, { method: m, headers: { ...(x ? { 'content-type': 'application/json' } : {}), ...h }, body: x && JSON.stringify(x) }); return { st: r.status, ...(await r.json().catch(() => ({}))) }; } }; };

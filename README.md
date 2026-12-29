@@ -69,7 +69,7 @@ Ao clicar em uma folha, a tela compara os dois lados do mesmo fato, como o que o
 As alíquotas de 2027 foram conferidas em 29/12/2026: CBS de 10,4% (referência de 10,5% da Resolução do Senado 61/2026, menos 0,1 ponto) e IBS de 0,05% estadual e 0,05% municipal.
 
 ## Ver em 1 minuto
-No Início, o botão "Ver em 1 minuto" passa por sete passos: leitura, mapa, regiões, confirmação, aviso, correção da causa e trava. Funciona sem IA e não abre caso.
+No Início, o botão "Ver em 1 minuto" passa por sete passos: leitura, mapa, regiões, confirmação, aviso, correção da causa e trava. Usa a leitura gravada da IA e não abre caso.
 
 ## Integração com os sistemas
 `node servidor.js` abre a página em `http://localhost:3000`. Em Ajustes, o botão "Buscar dos sistemas simulados" monta o lote sem arquivos:
@@ -176,6 +176,7 @@ Um Google Forms foi usado para que pessoas escrevessem reclamações e respostas
 - `servidor.js` e `api/`: busca nos quatro sistemas, hoje simulados, banco de dados (`banco.js`) e resposta à loja (`porta.js`)
 - `estilo.css`, `fontes/` e `imagens/`: sistema visual. As fontes são DM Serif Display e Inter, com licença livre incluída. As cenas 3D foram geradas por código para este projeto, e não são fotos
 - `origem.js`: etapas da nota, causas em comum e a comparação dos dois lados
+- `gravacao.js`: leitura real da IA, gravada para o site mostrar sem chamar a IA
 - `loja.js`: loja e cadastro simulados dentro da página, para a trava funcionar sem servidor
 - `como-fiz.html`: o que a IA errou, as medições e o que mudou
 - `regioes.js`: junta as reclamações por estado. `brasil.js` tem o contorno dos 27 estados
@@ -194,7 +195,7 @@ Um Google Forms foi usado para que pessoas escrevessem reclamações e respostas
 - Abra `index.html`. A parte de IA funciona na versão que roda no Claude. Para usar outra API, troque a função `pede()` por uma chamada ao seu servidor. Nunca coloque a chave da API no navegador.
 
 ## Colocar no ar
-A página é estática e funciona em qualquer hospedagem de arquivos, como o GitHub Pages. Nela, a loja simulada roda no navegador e o exemplo usa leituras escritas à mão. A leitura com IA ao vivo só funciona na versão que roda no Claude. O `servidor.js` é opcional e só atende o próprio computador.
+A página é estática e funciona em qualquer hospedagem de arquivos, como o GitHub Pages. Nela, a loja simulada roda no navegador, e o exemplo mostra uma leitura real da IA, gravada em 29/12/2026 e guardada em `gravacao.js` sem retoque. Das 40 mensagens, 38 foram lidas com segurança e 2 foram para uma pessoa, porque são ambíguas. A leitura com IA ao vivo só funciona na versão que roda no Claude. O `servidor.js` é opcional e só atende o próprio computador.
 
 ## Decisões
 - **A IA não calcula.** Todo valor sai do código.
@@ -218,8 +219,9 @@ Em 28/12/2026, um modelo Claude Sonnet leu as 60 mensagens de `avaliacao.js` sem
 Das 60 mensagens, 8 são ambíguas de propósito, e todas foram para uma pessoa nas três últimas linhas. Na última medição, 2 das 52 claras também foram: uma porque o verificador recusou a quantidade (M46, com três queixas juntas), e outra porque as duas leituras discordaram. A correção da quantidade não aumentou o acerto neste conjunto. A regra não foi ajustada para a M46, porque isso melhoraria o número, e não a ferramenta. Ressalvas: textos e gabarito são sintéticos, escritos por outro agente de IA e sem revisão humana. O primeiro prompt só aceitava um problema por mensagem e não tinha os tipos "produto errado" e "dúvida", o que explica boa parte dos erros. A segunda leitura não mudou o resultado neste conjunto. As primeiras medições foram feitas por agentes com o mesmo prompt. As duas últimas linhas vieram do botão "Medir agora". As 60 mensagens foram usadas para corrigir o verificador, então não são uma prova independente. Falta medir com mensagens de pessoas.
 
 ## Erros encontrados e corrigidos
-Os erros apareceram em testes automáticos, simulações, revisões e leituras com a IA real. Eles foram de quatro tipos, e as principais correções viraram testes para o erro não voltar.
+Os erros apareceram em testes automáticos, simulações, revisões e leituras com a IA real. Eles foram de cinco tipos, e as principais correções viraram testes para o erro não voltar.
 
+- **Dica indevida:** as decisões de uma pessoa ensinam a IA a ler outras mensagens, mas podiam entrar também na leitura das mesmas mensagens. O resultado saiu bom demais, e isso levou à causa. A decisão deixou de servir de dica para a própria mensagem.
 - **Interpretação da IA:** ela podia seguir uma ordem escondida na mensagem ou ignorar uma negação. O verificador passou a exigir um trecho que prove cada leitura.
 - **Regras do código:** algumas eram rígidas demais e recusavam leituras certas. Elas foram ajustadas sem deixar passar erro sem aviso.
 - **Dados de exemplo:** havia informações que não combinavam entre si e coincidências que apontavam a causa errada. Os dados foram corrigidos.
@@ -240,4 +242,4 @@ O caminho teve quatro fases:
 3. **Prevenção:** cada erro resolvido passou a virar uma regra testada, que protege as próximas ofertas.
 4. **Uso no dia a dia:** entraram as tarefas por setor, a integração simulada com outros sistemas, o mapa e a análise das notas.
 
-A ferramenta tem **74 testes automáticos**, todos com dados fictícios. Na última medição com a IA real, com 60 mensagens, ela acertou 50 das 52 claras, não errou nenhuma sem avisar e mandou 10 para uma pessoa, incluindo as 8 ambíguas. Também houve um teste inicial com 12 mensagens escritas por pessoas. São poucas, então ele não serve de prova.
+A ferramenta tem **76 testes automáticos**, todos com dados fictícios. Na última medição com a IA real, com 60 mensagens, ela acertou 50 das 52 claras, não errou nenhuma sem avisar e mandou 10 para uma pessoa, incluindo as 8 ambíguas. Também houve um teste inicial com 12 mensagens escritas por pessoas. São poucas, então ele não serve de prova.

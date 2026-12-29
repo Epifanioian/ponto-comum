@@ -109,19 +109,19 @@ ${exemplos.length ? `Correções feitas pela equipe em casos anteriores, para se
       }
     }
     async function rodada(lista, nome) {
-      const ok = new Map(), mal = new Map(); let faltam = lista, erros = '';
+      const ok = new Map(), mal = new Map(), brutas = new Map(); let faltam = lista, erros = '';
       for (let t = 1; t <= 2 && faltam.length && !fim; t++) {
-        mal.clear(); const partes = []; let feitas = 0, prox = 0;
+        mal.clear(); brutas.clear(); const partes = []; let feitas = 0, prox = 0;
         for (let i = 0; i < faltam.length; i += bloco) partes.push(faltam.slice(i, i + bloco));
         const alvo = faltam.length; passo(nome, t, 0, alvo);
         await Promise.all(Array.from({ length: junto }, async () => {
           while (prox < partes.length && !fim) {
             const parte = partes[prox++]; let r; try { r = await umBloco(parte, erros); } catch (e) { fim ??= e || { code: 'upstream_error' }; return; }
-            for (const m of parte) { const x = quantidade(arrumar(r.find(o => o && String(o.id) === m.id)), m), e = conferir(x, m); if (e.length) mal.set(m.id, e); else ok.set(m.id, completar(x, m)); }
+            for (const m of parte) { const veio = r.find(o => o && String(o.id) === m.id), x = quantidade(arrumar(veio), m), e = conferir(x, m); if (e.length) { mal.set(m.id, e); brutas.set(m.id, veio ? JSON.parse(JSON.stringify(veio)) : null); } else ok.set(m.id, completar(x, m)); }
             feitas += parte.length; passo(nome, t, feitas, alvo);
           }
         }));
-        const recusadas = new Map(mal); if (!fim || ok.size || mal.size) avisa(nome, t, faltam.filter(m => ok.has(m.id)).length, recusadas);
+        const recusadas = new Map(mal); if (!fim || ok.size || mal.size) avisa(nome, t, faltam.filter(m => ok.has(m.id)).length, recusadas, new Map(brutas));
         erros = [...mal].map(([id, e]) => id + ': ' + e.join(' ')).join(' | '); faltam = faltam.filter(m => !ok.has(m.id));
       }
       return { ok, mal: fim ? new Map() : new Map(mal) }; // se parou no meio, a recusada ainda tem direito à segunda tentativa
