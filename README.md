@@ -71,7 +71,7 @@ O teste também mudou o projeto: mostrou que um grupo com poucas queixas pode pa
 
 **Onde a IA não faz diferença:** nas 40 mensagens do exemplo, regras sem IA empatam com ela. A vantagem aparece quando o cliente escreve de um jeito novo.
 
-O projeto tem **109 testes automáticos**.
+O projeto tem **110 testes automáticos**.
 
 ## Como a IA é conferida
 1. Ela cita o trecho que prova cada leitura, e o código recusa o que não existe na mensagem.

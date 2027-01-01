@@ -140,6 +140,7 @@ As alíquotas de 2027 foram conferidas em 29/12/2026: CBS de 10,4% (referência 
 Na tela Agente, o visitante escreve uma reclamação, e a IA lê na hora. O site não guarda a chave: ele manda a mensagem a um script do Google, que tem a chave nas propriedades e chama o Gemini, no plano grátis.
 
 - **Mesma conferência:** a pergunta é igual à do site, e um teste compara as duas. O verificador recusa a leitura sem trecho, e a IA tem uma segunda chance.
+- **Para que serve a IA:** o resultado mostra também o que as regras de palavras de `regras.js` entenderiam da mesma frase. Quando as duas acertam, a tela diz que a IA não fez diferença.
 - **Contra abuso:** o script monta a pergunta sozinho, aceita só mensagens curtas, devolve só os campos conhecidos e tem teto por minuto e por dia.
 - **Privacidade:** e-mail, telefone, CPF e CNPJ são trocados antes de sair do navegador. A tela pede só dados inventados, porque o plano grátis permite ao Google usar os textos para melhorar os produtos dele.
 - **Erro já visto:** em 01/01/2027, com “Chegou, mas sei lá, não era bem isso”, o Gemini respondeu “produto errado” em vez de ter dúvida. O verificador aceitou, porque o trecho existe. Citar um trecho prova a origem, e não o sentido.

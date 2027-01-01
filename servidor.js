@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { montar } = require('./api/lote.js'), { abrir } = require('./api/simuladores.js'), Banco = require('./api/banco.js'), Porta = require('./api/porta.js'), conectores = require('./api/conectores.js'), Trava = require('./trava.js'), IA = require('./api/ia.js'), Piloto = require('./api/piloto.js');
 const { Recusa } = Banco, TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.webp': 'image/webp' }, LIMITE = 300000;
 // Só os arquivos da página. O código do servidor e o resto da pasta não são entregues.
-const PAGINA = new Set(['index.html', ...[...fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').matchAll(/<script src="([\w.-]+)"/g)].map(x => x[1]), 'estilo.css', 'fontes/dm-serif-display.woff2', 'fontes/inter.woff2', 'imagens/caixas.jpg', 'imagens/icone.svg', 'como-fiz.html', 'imagens/trava.jpg', 'imagens/relevo.jpg', 'imagens/brasil.webp']);
+const PAGINA = new Set(['index.html', ...[...fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').matchAll(/<script src="([\w.-]+)(?:\?v=\w+)?"/g)].map(x => x[1]), 'estilo.css', 'fontes/dm-serif-display.woff2', 'fontes/inter.woff2', 'imagens/caixas.jpg', 'imagens/icone.svg', 'como-fiz.html', 'imagens/trava.jpg', 'imagens/relevo.jpg', 'imagens/brasil.webp']);
 const LOCAL = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 const corpo = q => new Promise((ok, nao) => {

@@ -506,7 +506,7 @@ t('mediação: a conta bate à mão, desconta o trabalho e aguenta campo vazio',
 t('página inicial: a história contada é a mesma que os dados mostram', () => {
   const p = fs.readFileSync('index.html', 'utf8'), h = p.slice(p.indexOf('id="passos"'), p.indexOf('id="conx"')), o = Gx.sinais.find(s => /Leve 2, pague 1/.test(s.onde)), pr = Q.prova(b, o);
   assert.ok(h.includes(`${o.reclamaram.length} pessoas reclamam`)); assert.ok(h.includes(`Outras ${o.avisar.length} podem`)); assert.ok(h.includes(`promete ${pr.anuncio}, e o cadastro manda separar ${pr.cadastro}`)); assert.ok(h.includes(`Pergunta a ${Q.amostra(o.avisar).length} dessa oferta`));
-  const ids = [...p.slice(0, p.indexOf('<script src="motor.js">')).matchAll(/\bid="([\w-]+)"/g)].map(x => x[1]); assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], 'identificador repetido');
+  const ids = [...p.slice(0, p.indexOf('<script src="motor.js')).matchAll(/\bid="([\w-]+)"/g)].map(x => x[1]); assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], 'identificador repetido');
   assert.ok(!/Ponto Comum/.test(p)); assert.equal(new Set(MD.CANAIS.map(c => c.id)).size, 6);
 });
 t('início: nada do que muda depois da leitura mora nele, e o que mudava está na tela Agente', () => {
@@ -519,6 +519,12 @@ t('visual: toda cor da página é azul ou neutra, e os textos pequenos passam no
   assert.ok(cores.length > 20); for (const c of cores) { const [r, g, b2] = rgb(c); assert.ok(b2 > r && b2 >= g, c); }
   const L = h => rgb(h).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0), k = (a, b2) => { const [x, y] = [L(a), L(b2)].sort((m, n) => n - m); return (x + .05) / (y + .05); }, v = n => css.match(new RegExp(`--${n}:(#[0-9a-f]{6})`))[1];
   for (const [a, f] of [['texto-aux', 'color-background'], ['texto-aux', 'color-surface-soft'], ['color-accent-dark', 'color-surface-soft'], ['erro', 'color-surface-soft'], ['color-primary', 'color-accent']]) assert.ok(k(v(a), v(f)) >= 4.5, `${a} sobre ${f}`);
+});
+// Cada arquivo leva no endereço uma marca do conteúdo. Mudou o arquivo, muda o endereço, e o navegador não usa cópia velha.
+const marca = f => require('crypto').createHash('sha256').update(fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8), LIGA = /((?:src|href)=")([\w.-]+\.(?:js|css))(?:\?v=\w+)?"/g;
+if (process.argv.includes('--carimbar')) { for (const p of ['index.html', 'como-fiz.html']) fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(LIGA, (_, a, f) => `${a}${f}?v=${marca(f)}"`)); console.log('Marcas atualizadas.'); process.exit(0); }
+t('navegador: toda página aponta para a versão atual de cada arquivo', () => {
+  for (const p of ['index.html', 'como-fiz.html']) { const l = [...fs.readFileSync(p, 'utf8').matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))(?:\?v=(\w+))?"/g)]; assert.ok(l.length); for (const [, f, v] of l) assert.equal(v, marca(f), `${f} mudou. Rode: node testes.js --carimbar`); }
 });
 // O script do Google roda aqui com os serviços dele imitados.
 const scriptGoogle = (respostas, props = { CHAVE: 'chave-falsa' }) => {
