@@ -1,4 +1,4 @@
-# Ponto Comum: detalhes
+# Reencanto: detalhes
 
 O resumo está no `README.md`. Aqui ficam as regras, os limites e as medições completas.
 
@@ -7,8 +7,8 @@ O resumo está no `README.md`. Aqui ficam as regras, os limites e as medições 
 2. `alcance.js` procura o que as reclamações têm em comum: oferta, canal, produto, transportadora, destino e dia de envio, sozinhos ou em pares.
 3. Um grupo só vira alerta com 3 reclamações ou mais, pelo menos 10% do grupo reclamando, taxa 3 vezes maior que a do resto do lote e teste hipergeométrico abaixo de 5%, corrigido pelo número de grupos testados.
 4. A ferramenta lista quem está no grupo e não reclamou, e prepara um aviso que fala em possibilidade e não promete nada.
-5. O agente pergunta primeiro a 3 clientes. Dois problemas confirmados liberam o aviso, nenhum descarta o alerta, e resposta dividida ou silêncio pede mais 3.
-6. O agente abre o caso. Uma pessoa escolhe quem recebe e aprova o aviso.
+5. O agente pergunta primeiro a 3 clientes do grupo. Quem está fora do grupo não recebe pergunta nem aviso, e há um teste para isso. No exemplo, são 117 pedidos analisados, 24 na oferta e 3 consultados. Dois problemas confirmados liberam o aviso, nenhum descarta o alerta, e resposta dividida ou silêncio pede mais 3.
+6. O agente abre o caso. A Mediação escolhe quem recebe e aprova o aviso.
 
 ## O exemplo principal: uma oferta montada errado
 O anúncio promete 2 capinhas, e o cadastro do kit manda separar 1. No sistema, todos os pedidos constam como entregues, então nenhum rastreio mostra a falha. Só 11 de 24 clientes reclamaram.
@@ -72,26 +72,61 @@ A tabela é da versão atual, com o mínimo de 10%. Quando essa regra entrou, a 
 4. **Dividir em tarefas:** o caso vira tarefas para Atendimento, Loja virtual, Cadastro e Expedição, em um quadro com "A fazer", "Fazendo" e "Feito".
 5. **Acompanhar:** o caso só fecha com todas as tarefas feitas, e mostra quem do grupo reclamou depois da abertura.
 
+## Mediação: a pessoa entre o cliente e os setores
+O mediador é alguém da empresa, com autonomia para resolver. Não é o mediador imparcial da Lei 13.140/2015. Ele aprova avisos e travas, escolhe a solução dos casos fora dos grupos e acompanha as tarefas dos setores. Os casos que ele aprova ficam com o nome dele.
+
+**A fila** (`mediacao.js`, sem IA) tem um item por causa em comum e um por cliente fora dos grupos. A ordem é uma soma de sinais, sempre à vista:
+
+| Sinal | Pontos |
+| --- | --- |
+| Fala em Procon, advogado, processo ou reclamação pública | 3 |
+| Espera há 30 dias ou mais | 3 |
+| Espera de 7 a 29 dias | 1 |
+| O que foi prometido não foi cumprido | 1 |
+| Escreveu mais de uma vez | 1 |
+| O mesmo erro pode atingir 3 clientes ou mais | 1 |
+
+Com 3 pontos, o risco é alto. Com 2, é médio. Os pontos foram escolhidos, e não medidos: isto é uma ordem de atendimento, e não a chance de um processo.
+
+**O que o cliente pode exigir** é um resumo dos arts. 18, 35, 42 e 49 do [Código de Defesa do Consumidor](https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm). Serve para orientar a conversa e não substitui a análise do jurídico.
+
+**A conta dos processos.** Do lote vêm duas taxas: a parte das reclamações que chegou depois do dia do alerta (9 de 40) e quantos itens passam pela Mediação (13 em 40 mensagens). O resto é suposição, e a pessoa troca:
+
+```
+avisados antes = reclamações por mês × 9/40
+processos evitados = avisados × parte que fica satisfeita × parte que viraria processo
+saldo = processos × custo de um processo − horas da Mediação × custo da hora
+```
+
+Com os valores iniciais (1.000 reclamações, 80% satisfeitos, 2% viram processo, R$ 3.000 por processo, 10 minutos por item e R$ 40 por hora), são 3,6 processos e R$ 8.600 por mês. Só os 80% têm uma referência externa: no Consumidor.gov.br, [cerca de 80% das queixas de comércio eletrônico foram resolvidas em 2025](https://consumidormoderno.com.br/ricardo-morishita-senacon-ia-atendimento-consumidor/).
+
+## Conexões: onde o agente se liga
+O agente lê os canais que a loja já tem. A lista fica em `mediacao.js` e aparece no Início e na tela Conexões, com o que cada canal exige e o que existe hoje. O melhor começo é o site da loja, porque a reclamação já chega com o número do pedido. No Reclame Aqui e no Consumidor.gov.br, quem responde é a Mediação.
+
 ## A trava: o mesmo erro não passa duas vezes
+**Em uma frase:** antes de publicar, a trava compara o que o anúncio promete com o que o cadastro manda separar, e a oferta com diferença não entra no ar.
+
 Em software, todo erro corrigido ganha um teste, para não voltar. A trava leva essa prática para as ofertas de uma loja.
 
 1. Quem corrigiu a falha escreve o que aconteceu: "o kit foi cadastrado com 1 capinha, e a página vende 2".
 2. A IA traduz o texto para uma regra simples, com campo, comparação e trecho que a justifica. Ela não vê os números das ofertas. Se a explicação for vaga, ela não adivinha e devolve uma pergunta.
 3. O código testa a regra no histórico. Ela precisa pegar o erro que já aconteceu e não acusar nenhuma oferta que vende sem problema. A regra recusada volta para a IA uma vez.
-4. Uma pessoa liga a trava, que passa a conferir todas as ofertas, inclusive as que ainda não começaram.
+4. A Mediação liga a trava, que passa a conferir todas as ofertas, inclusive as que ainda não começaram.
+
+**Isso dá mais trabalho à Mediação?** Não, com uma condição: a oferta barrada volta direto para o Cadastro. No exemplo, são 4 ofertas novas conferidas, 2 barradas, 2 correções do Cadastro e nenhuma tarefa nova da Mediação. Sem a trava, o erro iria para os clientes: da última vez, 11 de 24 reclamaram, e cada reclamação cai na fila.
 
 **No exemplo:** a regra da quantidade pega o caso de origem, acusa 0 de 4 ofertas certas e acha 2 ofertas com o mesmo erro, que começam em janeiro e não têm nenhum pedido. A regra "prazo igual" também pegaria o caso, mas acusaria as 4 ofertas certas, e por isso é recusada.
 
 **Limites da trava:** oferta "certa" é a que tem 5 pedidos ou mais e nenhum alerta. O exemplo tem só 4, então a prova é fraca, e a tela avisa. A trava só compara campos que existem no anúncio e no cadastro. A loja simulada consulta a trava antes de publicar, na própria página ou pelo servidor. Nenhuma loja real foi ligada. Não serve para falha de rota, que não nasce de um cadastro.
 
 ## Regiões: onde a falha nasce, e por onde ela só passa
-O mapa do Brasil em relevo mostra as reclamações de cada estado. Quanto mais curvas em volta da marca, mais reclamações. Ao passar o mouse, a tela diz o que está acontecendo e quais regiões estão envolvidas, e liga os estados com a mesma causa.
+O mapa em relevo marca cada estado com o número de pedidos com reclamação. Quanto mais curvas em volta, mais reclamações. Ao passar o mouse, o estado se ergue, e a tela diz o que está acontecendo e quais regiões estão envolvidas, e liga os estados com a mesma causa.
 
 - **A falha é da rota:** em Pernambuco, 12 de 26 pedidos têm reclamação, e a causa está só ali.
 - **A falha só passa por ali:** a oferta montada errado aparece em 5 estados. O problema não é de nenhum deles.
 - **Muitos pedidos trazem muitas reclamações.** Por isso, a tela compara a proporção do estado com a do resto do país.
 
-A marca fica no centro do estado, porque o lote não tem endereço nem cidade. O relevo e os contornos são do Natural Earth, de domínio público, e foram recoloridos e simplificados.
+O relevo e os contornos são do Natural Earth, de domínio público, simplificados. Uma versão com cor lisa e siglas chegou a ser feita e testada, e o autor preferiu o relevo.
 
 ## Notas: onde a nota se perde
 
@@ -101,8 +136,11 @@ Ao clicar em uma folha, a tela compara os dois lados do mesmo fato, como o que o
 
 As alíquotas de 2027 foram conferidas em 29/12/2026: CBS de 10,4% (referência de 10,5% da Resolução do Senado 61/2026, menos 0,1 ponto) e IBS de 0,05% estadual e 0,05% municipal.
 
+## Início e Agente
+O Início é sempre a mesma tela de quando a pessoa entra, antes ou depois de o agente trabalhar. Os números dele saem só dos registros da loja, sem as mensagens. O que o agente fez, as decisões em aberto e as perguntas ficam na tela Agente. Quem volta ao site entra pelo Início, e o que já foi lido e decidido continua guardado.
+
 ## Guia do site
-O botão "Guia", no alto de todas as telas, visita as 10 telas em 15 paradas. Cada parada destaca uma parte, diz para que serve, mostra o caso do lote aberto e sugere o que experimentar. Ele abre na tela em que a pessoa está, acompanha quem muda de tela pelo menu e não aprova nada por ninguém. O endereço com `#guia` no fim já abre o site com o guia.
+O botão "Guia", no alto de todas as telas, visita as 12 telas em 18 paradas. Cada parada destaca uma parte, diz para que serve, mostra o caso do lote aberto e sugere o que experimentar. Ele abre na tela em que a pessoa está, acompanha quem muda de tela pelo menu e não aprova nada por ninguém. O endereço com `#guia` no fim já abre o site com o guia.
 
 ## Ver em 1 minuto
 No Início, o botão "Ver em 1 minuto" passa por sete passos: leitura, mapa, regiões, trabalho do agente, decisões, correção da causa e trava. Usa a leitura gravada da IA e não aprova nada por você.
@@ -138,7 +176,7 @@ Com `node servidor.js`, os casos, as tarefas e as travas ficam em `ponto-comum.d
 2. O servidor busca o cadastro no ERP e aplica as travas ligadas. A loja só conhece o anúncio, e o ERP só conhece o cadastro. Só aqui os dois se encontram.
 3. Se a resposta for não, a oferta não entra no ar, e a loja recebe o motivo.
 
-Na dúvida, não publica: se o ERP ou o Ponto Comum não responder, a oferta continua em rascunho.
+Na dúvida, não publica: se o ERP ou o Reencanto não responder, a oferta continua em rascunho.
 
 **Para ver:** em Travas, ligue a trava do exemplo e tente publicar "Leve 3, pague 2". Ela é recusada. Clique em "Acertar no ERP" e publique de novo. Sem nenhuma trava ligada, a mesma oferta entraria no ar com o erro. A loja e o ERP simulados voltam ao início quando o servidor reinicia.
 
@@ -210,11 +248,12 @@ Um Google Forms foi usado para que pessoas escrevessem reclamações e respostas
 - `alcance.js`: quem mais foi afetado, linha do tempo, confirmação e simulações
 - `cliente.js`: mensagem para o cliente e verificador de promessas
 - `servidor.js` e `api/`: busca nos quatro sistemas, hoje simulados, banco de dados (`banco.js`) e resposta à loja (`porta.js`)
-- `estilo.css`, `fontes/` e `imagens/`: sistema visual. As fontes são DM Serif Display e Inter, com licença livre incluída. As cenas 3D foram geradas por código para este projeto, e não são fotos
+- `estilo.css`, `fontes/` e `imagens/`: sistema visual, todo em tons de azul. As fontes são DM Serif Display e Inter, com licença livre incluída. As cenas 3D foram geradas por código para este projeto, e não são fotos
 - `origem.js`: etapas da nota, causas em comum e a comparação dos dois lados
 - `gravacao.js`: leitura real da IA, gravada para o site mostrar sem chamar a IA
 - `agente.js`: limites, trabalho do agente e perguntas
 - `canal.js`: canal de mensagens simulado
+- `mediacao.js`: fila da Mediação, sinais de risco, direitos do cliente, conta dos processos e lista de canais
 - `regras.js`: leitura sem IA, usada só como comparação
 - `cega.js`: 40 mensagens da prova cega. `prova.js` guarda o resultado da IA, como saiu
 - `reais/`: a prova com pedidos reais, sem os arquivos da base. `reais.js` tem 60 comentários reais, com licença própria
@@ -296,6 +335,21 @@ A página `como-fiz.html` traz exemplos e as medições.
 
 ## Limites
 Não tem login, e a página sem o servidor salva só no navegador. A ligação com loja, atendimento, ERP e transportadora só foi testada com sistemas simulados. O canal de mensagens é simulado: nenhum aviso sai de verdade. Ter algo em comum é pista, e não prova. O alerta depende de volume e de dados completos de transporte. O caminho usa a data de emissão, e não a hora da autorização. CT-e que reúne várias notas não é comparado. O verificador de promessas usa padrões de texto e pode deixar passar uma frase incomum: leia antes de enviar. A comparação da devolução não confere frete, IBS e CBS. Só o Ceará tem regra de estorno cadastrada. Não cobre repasse em parcelas a vencer, acordo de reembolso parcial, frete pago pelo canal, cupom bancado pelo canal nem antecipação de recebíveis. Os contratos e o lote são fictícios, e os defeitos foram plantados: acertar todos aqui não mede o desempenho em dados reais.
+
+## O que mudou com a opinião de um profissional
+Em 01/01/2027, as sugestões de um profissional que viu o site foram tratadas uma a uma:
+
+| Sugestão | O que mudou |
+| --- | --- |
+| Nome mais atrativo | De Ponto Comum para Reencanto |
+| Problema do mapa | Uma versão lisa, com siglas, foi testada. O autor voltou ao mapa em relevo, e a lista ao lado passou a mostrar a porcentagem de cada estado |
+| Trava mais clara | Comparação visual no alto da tela: o anúncio promete 2, o cadastro separa 1, não entra no ar |
+| Página inicial mais explicativa | Promessa, três ganhos e um caso contado do começo ao fim |
+| Onde o agente se conecta | Esquema no Início e tela Conexões, com seis canais |
+| Teste só com quem comprou | Os três números (117, 24 e 3) na etapa de confirmação, e um teste automático |
+| Figura do mediador | Tela Mediação, com responsável, decisões e fila |
+| Viabilidade da loja simulada | Conta do trabalho gerado: nenhuma tarefa nova para a Mediação, porque a correção volta ao Cadastro |
+| Menos casos judiciais | Fila por risco, direitos do cliente em cada caso e conta com premissas trocáveis |
 
 ## Como foi feito
 O projeto foi construído com IA, em ciclos curtos: definir o problema, pedir uma solução, testar, corrigir e medir de novo. A IA escreveu o código. A escolha do problema, as prioridades e a aprovação de cada etapa foram humanas.

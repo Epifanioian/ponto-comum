@@ -1,6 +1,6 @@
-# Ponto Comum
+# Reencanto
 
-**Um agente de IA que lê as reclamações de uma loja, acha a causa em comum e cuida de quem mais foi afetado, para que o atendimento não descubra o problema um cliente por vez.**
+**Encontre o cliente insatisfeito antes que ele reclame.** Um agente de IA que lê as reclamações de uma loja virtual, acha a causa em comum, avisa quem teve o mesmo problema e ficou calado, e impede o erro de voltar.
 
 **Aplicativo:** https://epifanioian.github.io/ponto-comum/ · [Guia do site](https://epifanioian.github.io/ponto-comum/#guia), que visita e explica cada parte · [O que a IA errou, e o que mudou](https://epifanioian.github.io/ponto-comum/como-fiz.html) · [Detalhes](DETALHES.md)
 
@@ -12,7 +12,7 @@ Uma falha atinge muitos clientes, e poucos reclamam. Cada queixa é tratada como
 **No exemplo:** o anúncio promete 2 capinhas, e o cadastro do kit manda separar 1. No sistema, tudo consta como entregue. Só 11 de 24 clientes reclamaram.
 
 ## Para quem
-Quem coordena o atendimento de uma loja virtual e hoje abre pedido, nota, frete e mensagem em telas separadas.
+O setor de Mediação de uma loja virtual: a pessoa entre o cliente e os setores. Ela decide o que tem risco, escolhe a solução e acompanha até o cliente ter resposta. A fila dela vem ordenada por sinais de que o caso pode virar processo, com o que o Código de Defesa do Consumidor permite exigir em cada um.
 
 ## O que o agente faz
 
@@ -20,12 +20,21 @@ Quem coordena o atendimento de uma loja virtual e hoje abre pedido, nota, frete 
 | --- | --- | --- |
 | **Lê** | IA, conferida pelo código | 40 mensagens, lidas duas vezes. 38 com prova e 2 em dúvida |
 | **Junta** | Código | 23 queixas vêm de 2 causas: uma oferta e uma rota |
-| **Confirma** | Código | Pergunta a 3 clientes de cada grupo. 4 confirmam a falha |
+| **Confirma** | Código | Pergunta a 3 clientes de cada grupo, e a ninguém de fora dele. 4 confirmam a falha |
 | **Age** | Código | Responde a 35 clientes e transforma 72 problemas em 6 casos, um pedido por setor |
 | **Previne** | Código | Testa 9 regras no histórico e acha 2 ofertas com o mesmo erro, que ainda não começaram |
-| **Decide** | Pessoa | 3 aprovações: dois avisos e uma trava |
+| **Decide** | Mediação | 3 aprovações: dois avisos e uma trava |
 
 O canal de mensagens é simulado: nada sai de verdade.
+
+### Onde ele se conecta
+Nos canais que a loja já tem: site (chat e aba de reclamações), WhatsApp, e-mail e SAC, Reclame Aqui, marketplaces e Consumidor.gov.br. Nos dois lugares públicos, quem responde é a Mediação. A tela Conexões diz o que cada canal exige e o que existe hoje: nenhum canal real está ligado.
+
+### A trava
+É uma conferência antes de publicar uma oferta. O anúncio promete 2, o cadastro manda separar 1, e a oferta não entra no ar. **Não cria trabalho para a Mediação:** a oferta barrada volta para o Cadastro, e a Mediação só aprova a trava, uma vez.
+
+### Menos processos
+A tela da Mediação tem uma conta de quantos processos dá para evitar por mês e quanto isso vale, já descontado o trabalho da equipe. **É uma conta com suposições à vista, e não um resultado medido:** o projeto não tem dados de processos.
 
 ### Onde ele para
 Os limites ficam em código (`agente.js`), e não no texto dado à IA.
@@ -60,7 +69,7 @@ O teste também mudou o projeto: mostrou que um grupo com poucas queixas pode pa
 
 **Onde a IA não faz diferença:** nas 40 mensagens do exemplo, regras sem IA empatam com ela. A vantagem aparece quando o cliente escreve de um jeito novo.
 
-O projeto tem **100 testes automáticos**.
+O projeto tem **107 testes automáticos**.
 
 ## Como a IA é conferida
 1. Ela cita o trecho que prova cada leitura, e o código recusa o que não existe na mensagem.

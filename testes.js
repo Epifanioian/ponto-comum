@@ -479,6 +479,47 @@ if (require('./api/banco.js').disponivel) {
     assert.equal(IA.configurar({}), null); assert.throws(() => IA.configurar({ IA_CHAVE: 'k', IA_MODELO: 'm', IA_FORMATO: 'outro' })); assert.throws(() => IA.extrair('sem json'), e => e.code === 'invalid_json');
   });
 }
+const MD = require('./mediacao.js'), filaX = () => MD.fila({ b, sinais: Gx.sinais, grupos: Gx.grupos, duvidas: new Set([...Gp.keys()].map(id => m(id).pedido)), hoje: lote.corte });
+t('grupo: pergunta e aviso só vão para quem está no grupo com o problema', () => {
+  const p = age({ modo: 'amplo' }), s2 = new Set(Gx.sinais.flatMap(s => s.avisar)), fora = b.pedidos.filter(x => !Gx.sinais.some(s => [...s.reclamaram, ...s.avisar].includes(x.pedido))).map(x => x.pedido);
+  const fala = p.saida.filter(x => ['perguntar', 'avisar'].includes(x.acao) && !x.duvida); assert.ok(fala.length > 15); for (const x of fala) { assert.ok(s2.has(x.pedido), x.pedido); assert.ok(!fora.includes(x.pedido)); }
+  const o = Gx.sinais.find(s => /Leve 2, pague 1/.test(s.onde)); for (const q of [...o.reclamaram, ...o.avisar]) assert.equal(b.pedidos.find(x => x.pedido === q).oferta, 'Leve 2, pague 1');
+});
+t('mediação: a fila junta quem está em grupo, não repete ninguém e põe o maior risco antes', () => {
+  const f = filaX(), ind = f.filter(i => i.quem !== 'grupo').map(i => i.pedido); assert.equal(f[0].risco.nivel, 'alto'); assert.equal(f[0].clientes, 11); assert.equal(new Set(ind).size, ind.length);
+  for (const s of Gx.sinais) for (const q of s.reclamaram) assert.ok(!ind.includes(q)); for (let i = 1; i < f.length; i++) assert.ok(f[i - 1].risco.pontos >= f[i].risco.pontos);
+  const todos = new Set([...ind, ...Gx.sinais.flatMap(s => s.reclamaram)]); for (const g of Gx.grupos) if (g.tipo === 'cliente') for (const c of g.casos) assert.ok(todos.has(c.pedido), 'cliente fora da fila: ' + c.pedido);
+  for (const g of Gx.grupos) if (g.tipo === 'cliente') assert.ok(MD.DIREITO[MD.TIPO[g.regra]], g.regra);
+});
+t('mediação: o risco mostra os motivos, e frase comum não vira ameaça', () => {
+  const n = (x, o = {}) => MD.risco({ tipo: 'avaria', textos: [x], ...o }).nivel; for (const x of ['Vou no PROCON amanhã', 'já falei com meu advogado', 'vou processar a loja', 'Vou entrar com um processo', 'juizado de pequenas causas', 'vou postar no Reclame Aqui']) assert.equal(n(x), 'alto', x);
+  for (const x of ['o pedido ainda está em processo de envio?', 'podem processar o meu reembolso?', 'quero justificar a troca', 'qual o processo para trocar?']) assert.equal(n(x), 'baixo', x);
+  assert.equal(n('oi', { espera: 30 }), 'alto'); assert.equal(n('oi', { espera: 29 }), 'baixo'); assert.deepEqual(MD.risco({ textos: [] }), { pontos: 0, nivel: 'baixo', motivos: [] });
+  for (const i of filaX()) assert.equal(i.risco.motivos.length > 0, i.risco.pontos > 0);
+});
+t('mediação: a conta bate à mão, desconta o trabalho e aguenta campo vazio', () => {
+  const c = MD.conta({ antes: 0.225, itens: 0.3 }); assert.equal(M.r2(c.avisados), 225); assert.equal(M.r2(c.processos), 3.6); assert.equal(M.r2(c.evita), 10800); assert.equal(M.r2(c.gasta), 2000); assert.equal(M.r2(c.saldo), 8800);
+  assert.ok(MD.conta({ antes: 0.01, itens: 1 }).saldo < 0); assert.equal(MD.conta({ antes: 0, itens: 0 }).saldo, 0);
+  assert.deepEqual(MD.conta({ antes: 0, itens: 0 }, { custo: '', hora: null, viram: 'x', resolve: 500, minutos: -3 }).supoe, { ...MD.SUPOE, resolve: 100, minutos: 0 });
+  assert.equal(MD.viabilidade({ ofertas: 4, barradas: 2, grupo: { reclamaram: 11, total: 24 } }).mediacao, 0);
+});
+t('página inicial: a história contada é a mesma que os dados mostram', () => {
+  const p = fs.readFileSync('index.html', 'utf8'), h = p.slice(p.indexOf('id="passos"'), p.indexOf('id="conx"')), o = Gx.sinais.find(s => /Leve 2, pague 1/.test(s.onde)), pr = Q.prova(b, o);
+  assert.ok(h.includes(`${o.reclamaram.length} pessoas reclamam`)); assert.ok(h.includes(`Outras ${o.avisar.length} podem`)); assert.ok(h.includes(`promete ${pr.anuncio}, e o cadastro manda separar ${pr.cadastro}`)); assert.ok(h.includes(`Pergunta a ${Q.amostra(o.avisar).length} dessa oferta`));
+  const ids = [...p.slice(0, p.indexOf('<script src="motor.js">')).matchAll(/\bid="([\w-]+)"/g)].map(x => x[1]); assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], 'identificador repetido');
+  assert.ok(!/Ponto Comum/.test(p)); assert.equal(new Set(MD.CANAIS.map(c => c.id)).size, 6);
+});
+t('início: nada do que muda depois da leitura mora nele, e o que mudava está na tela Agente', () => {
+  const p = fs.readFileSync('index.html', 'utf8'), parte = v => { const i = p.indexOf(`<section data-v="${v}">`); return p.slice(i, p.indexOf('\n</section>', i)); }, ini = parte('inicio'), ag = parte('agente');
+  for (const id of ['mesa', 'perg', 'resu', 'secTrv', 'tot', 'prio', 'trilha', 'msv']) { assert.ok(!ini.includes(`id="${id}"`), id); assert.ok(ag.includes(`id="${id}"`), id); }
+  assert.ok(!/ hidden/.test(ini), 'nenhum bloco do Início pode aparecer ou sumir'); assert.equal((p.match(/\$\('hero'\)\.innerHTML=/g) || []).length, 1); assert.ok(p.includes("$('hero').innerHTML=$('hero').capa=capa"));
+});
+t('visual: toda cor da página é azul ou neutra, e os textos pequenos passam no contraste', () => {
+  const css = fs.readFileSync('estilo.css', 'utf8'), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), cores = [...new Set(css.match(/#[0-9a-f]{6}\b/gi))].concat(fs.readFileSync('imagens/icone.svg', 'utf8').match(/#[0-9a-f]{6}\b/gi));
+  assert.ok(cores.length > 20); for (const c of cores) { const [r, g, b2] = rgb(c); assert.ok(b2 > r && b2 >= g, c); }
+  const L = h => rgb(h).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0), k = (a, b2) => { const [x, y] = [L(a), L(b2)].sort((m, n) => n - m); return (x + .05) / (y + .05); }, v = n => css.match(new RegExp(`--${n}:(#[0-9a-f]{6})`))[1];
+  for (const [a, f] of [['texto-aux', 'color-background'], ['texto-aux', 'color-surface-soft'], ['color-accent-dark', 'color-surface-soft'], ['erro', 'color-surface-soft'], ['color-primary', 'color-accent']]) assert.ok(k(v(a), v(f)) >= 4.5, `${a} sobre ${f}`);
+});
 t('guia do site: visita todas as telas do menu, e tudo o que ele destaca existe na página', () => {
   const p = fs.readFileSync('index.html', 'utf8'), telas = eval(p.match(/const TELAS=(\[[^\]]*\])/)[1]), site = p.slice(p.indexOf('const SITE=['), p.indexOf('let rot=GUIA')), vai = [...site.matchAll(/\{v:'(\w+)',n:'[^']+',alvo:'([^']+)'/g)];
   assert.deepEqual([...new Set(vai.map(x => x[1]))].sort(), [...telas].sort()); assert.equal(vai.length, site.split("{v:'").length - 1);
