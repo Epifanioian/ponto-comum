@@ -533,7 +533,7 @@ const scriptGoogle = (respostas, props = { CHAVE: 'chave-falsa' }) => {
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: x => ({ setMimeType: () => JSON.parse(x) }) },
     UrlFetchApp: { fetch: (u, o) => { idas.push({ u, o }); const r = respostas[Math.min(idas.length, respostas.length) - 1]; return { getResponseCode: () => r.c ?? 200, getContentText: () => r.c ? 'erro' : JSON.stringify({ candidates: [{ content: { parts: [{ text: typeof r === 'string' ? r : JSON.stringify(r) }] } }] }) }; } },
-  }, f = new Function(...Object.keys(S), 'console', fs.readFileSync('script-google.gs', 'utf8') + '\nreturn { doPost, doGet, pergunta, testar, POR_MINUTO, POR_DIA };')(...Object.values(S), { log: x => log.push(x) });
+  }, f = new Function(...Object.keys(S), 'console', fs.readFileSync('script-google.gs', 'utf8') + '\nreturn { doPost, doGet, pergunta, perguntaAnuncio, CONDICOES, testar, POR_MINUTO, POR_DIA };')(...Object.values(S), { log: x => log.push(x) });
   return { ...f, idas, props, cache, log, manda: x => f.doPost({ postData: { contents: typeof x === 'string' ? x : JSON.stringify(x) } }) };
 };
 const MV = { id: 'v1', comprou: [{ nome: 'Capinha', qtd: 2 }], texto: 'Comprei duas capinhas e só veio uma.' }, RV = [{ id: 'v1', pessoa: false, problemas: [{ tipo: 'faltou_item', trecho: 'só veio uma', qtd_recebida: 1 }] }];
@@ -541,7 +541,7 @@ t('teste do visitante: o script faz a mesma pergunta que o site, e a chave não 
   const g = scriptGoogle([RV]), m = [{ ...MV, texto: MV.texto + ' Meu e-mail é a@b.com' }]; for (const e of ['', 'v1: faltou o trecho']) assert.equal(g.pergunta(m, e), L.prompt(m, { erros: e }));
   for (const f of ['script-google.gs', 'ia-site.js', 'index.html']) assert.ok(!/AIza[\w-]{20}|AQ\.[\w-]{20}/.test(fs.readFileSync(f, 'utf8')), f);
   const r = g.manda({ msgs: [MV] }); assert.equal(r.r[0].problemas[0].qtd_recebida, 1); assert.equal(g.idas[0].o.headers['x-goog-api-key'], 'chave-falsa'); assert.ok(!g.idas[0].u.includes('chave')); assert.ok(!JSON.stringify(r).includes('chave-falsa'));
-  assert.deepEqual(g.doGet(), { ok: true, nome: 'Reencanto', chave: true });
+  assert.deepEqual(g.doGet(), { ok: true, nome: 'Reencanto', versao: 2, chave: true });
 });
 t('teste do visitante: o script recusa abuso, respeita os tetos e explica cada falha', () => {
   const g = scriptGoogle([RV]), vai = (r, p) => scriptGoogle(r, p).manda({ msgs: [MV] }); for (const x of ['isto não é json', {}, { msgs: [] }, { msgs: [{ ...MV, texto: 'x'.repeat(401) }] }, { msgs: Array(13).fill(MV) }]) assert.equal(g.manda(x).code, 'entrada'); assert.equal(g.idas.length, 0);
@@ -551,6 +551,36 @@ t('teste do visitante: o script recusa abuso, respeita os tetos e explica cada f
   assert.equal(vai([{ c: 403 }]).code, 'chave_recusada'); assert.equal(vai([RV], {}).code, 'sem_chave'); assert.equal(vai(['uma receita de bolo']).code, 'invalid_json');
   const s = vai([[{ id: 'v1', receita: 'bolo', problemas: [{ tipo: 'nota', trecho: 'y'.repeat(900), extra: 1 }] }, { id: 'outro' }]]); assert.equal(s.r.length, 1); assert.ok(!JSON.stringify(s).includes('bolo')); assert.equal(s.r[0].problemas[0].trecho.length, 400);
   const v = scriptGoogle([[{ ...RV[0], id: 't1' }]]); v.testar(); assert.match(v.log.join(), /DEU CERTO/); const f = scriptGoogle([RV], {}); f.testar(); assert.match(f.log.join(), /falta a propriedade CHAVE/);
+});
+// ---------- conferidor de anúncio ----------
+const AN = require('./anuncio.js'), TA = 'Leve 3 capinhas e ganhe 1 película! 📱 Entrega em até 5 dias. Garantia de 90 dias.';
+const RA = () => ({ itens: [{ nome: 'capinha', qtd: 3, brinde: false, trecho: 'Leve 3 capinhas' }, { nome: 'película', qtd: 1, brinde: true, trecho: 'ganhe 1 película' }], condicoes: [{ tipo: 'prazo', dias: 5, trecho: 'Entrega em até 5 dias' }, { tipo: 'garantia', dias: 90, trecho: 'Garantia de 90 dias' }], duvidas: [] });
+t('anúncio: leitura certa passa, e promessa inventada, quantidade sem prova e item repetido caem', () => {
+  const c = AN.conferir(RA(), TA); assert.deepEqual(c.erros, []); assert.equal(c.itens.length, 2); assert.equal(c.condicoes.length, 2);
+  const com = (k, i, v) => { const r = RA(); Object.assign(r[k][i], v); return AN.conferir(r, TA); };
+  for (const [k, i, v] of [['itens', 0, { qtd: 4 }], ['itens', 0, { trecho: 'Leve 4 capinhas' }], ['itens', 0, { nome: 'geladeira' }], ['itens', 0, { qtd: 1.5 }], ['itens', 1, { nome: 'capinha', brinde: false, qtd: 3, trecho: 'Leve 3 capinhas' }], ['condicoes', 0, { dias: 2 }], ['condicoes', 0, { tipo: 'sorte' }], ['condicoes', 1, { trecho: 'garantia vitalícia' }]]) { const r = com(k, i, v); assert.equal(r.erros.length, 1, JSON.stringify(v)); assert.equal(r.itens.length + r.condicoes.length, 3); }
+  for (const r of [null, 'oi', [], {}, { itens: 'x' }, { itens: [null, 3], condicoes: 7, duvidas: {} }]) assert.ok(AN.conferir(r, TA).erros.length);
+  const l = 'Leve 3, pague 2 em todas as meias'; assert.equal(AN.conferir({ itens: [{ nome: 'meia', qtd: 2, trecho: l }] }, l).erros.length, 1); assert.equal(AN.conferir({ itens: [{ nome: 'meia', qtd: 3, trecho: l }] }, l).erros.length, 0);
+});
+t('anúncio: o código completa o que a IA esqueceu, e não inventa nada', () => {
+  const v = { condicoes: [], duvidas: [] }, c = (s, y = v) => AN.completar(s, y).filter(z => z.codigo), cx = [{ nome: 'caneca', qtd: 1, brinde: false }]; assert.equal(c(TA, RA()).length, 0); assert.equal(c('Caneca azul 300 ml, R$ 30, 2 cores').length, 0);
+  assert.deepEqual(c('Caneca com Frete Grátis!').map(z => [z.tipo, z.trecho]), [['frete', 'Frete Grátis']]); assert.deepEqual(c('Caneca azul. Chega em 48h! Corre').map(z => z.trecho), ['Chega em 48h']); assert.equal(c('Chega em três dias')[0].trecho, 'Chega em três dias');
+  assert.equal(c('Chega em 48h', { condicoes: [], duvidas: [{ trecho: '48h' }] }).length, 0);
+  assert.ok(AN.faltaBrinde('Caneca e um presente de brinde', cx)); assert.ok(AN.faltaBrinde(TA, cx)); assert.ok(!AN.faltaBrinde(TA, RA().itens)); assert.ok(!AN.faltaBrinde('Caneca com frete grátis', cx)); assert.ok(!AN.faltaBrinde('Caneca e um brinde surpresa', cx, [{ trecho: 'brinde surpresa' }]));
+});
+t('anúncio: a comparação só libera com tudo informado e tudo igual', () => {
+  const i = (separa, k = {}) => [{ nome: 'capinha', qtd: 3, brinde: false, separa, ...k }], e = (a, b) => AN.comparar(a, b).estado, prazo = real => [{ tipo: 'prazo', dias: 5, trecho: 'até 5 dias', real }], frete = cumpre => [{ tipo: 'frete', dias: null, trecho: 'frete grátis', cumpre }];
+  assert.equal(e([], []), 'vazio'); assert.equal(e(i(null)), 'falta'); assert.equal(e(i(3, { nome: '' })), 'falta'); assert.equal(e(i(3)), 'pode'); for (const n of [0, 1, 2, 4]) assert.equal(e(i(n)), 'nao', n);
+  assert.equal(e(i(3), prazo(null)), 'falta'); assert.equal(e(i(3), prazo(5)), 'pode'); assert.equal(e(i(3), prazo(6)), 'nao'); assert.equal(e(i(3), frete(null)), 'falta'); assert.equal(e(i(3), frete(false)), 'nao'); assert.equal(e(i(3), frete(true)), 'pode'); assert.equal(e(i(2), frete(null)), 'nao');
+  const r = RA(); assert.equal(AN.paraEstoque(r.itens, r.condicoes).split('\n')[2], '- 1 × película (brinde)');
+});
+{ const r = [RA(), { itens: [{ nome: 'capinha', qtd: 9, trecho: 'Leve 3 capinhas' }] }, RA()], e = []; const um = await AN.ler(TA, async () => r[0]); const dois = await AN.ler(TA, async (_, x) => { e.push(x); return r[e.length]; }), ruim = await AN.ler(TA, async () => r[1]);
+  t('anúncio: resposta recusada volta uma vez com o motivo, e o que não prova vira aviso', () => { assert.equal(um.vezes, 1); assert.equal(um.avisos.length, 0); assert.equal(dois.vezes, 2); assert.equal(dois.itens.length, 2); assert.equal(dois.recusas.length, 1); assert.match(e[1], /quantidade 9/); assert.equal(ruim.itens.length, 0); assert.match(ruim.avisos.join(), /não conseguiu provar/); }); }
+t('anúncio: o script do Google faz a mesma pergunta, limpa a resposta e divide o mesmo limite', () => {
+  const g = scriptGoogle([RA()]); assert.deepEqual(g.CONDICOES, AN.CONDICOES); for (const e of ['', 'faltou o trecho']) assert.equal(g.perguntaAnuncio(TA, e), AN.prompt(TA, e));
+  const r = g.manda({ tipo: 'anuncio', texto: TA }); assert.deepEqual(AN.conferir(r.r, TA).erros, []); assert.match(g.props.USO, / 1$/);
+  for (const texto of ['', 'curto', 'x'.repeat(1201), undefined]) assert.equal(g.manda({ tipo: 'anuncio', texto }).code, 'entrada'); assert.equal(g.idas.length, 1);
+  const s = scriptGoogle([{ bolo: 1, itens: [{ nome: 'n'.repeat(99), qtd: 2, receita: 'bolo', trecho: 'y'.repeat(900) }, 7] }]).manda({ tipo: 'anuncio', texto: TA }); assert.ok(!JSON.stringify(s).includes('bolo')); assert.equal(s.r.itens.length, 1); assert.equal(s.r.itens[0].trecho.length, 200); assert.deepEqual(s.r.duvidas, []);
 });
 t('guia do site: visita todas as telas do menu, e tudo o que ele destaca existe na página', () => {
   const p = fs.readFileSync('index.html', 'utf8'), telas = eval(p.match(/const TELAS=(\[[^\]]*\])/)[1]), site = p.slice(p.indexOf('const SITE=['), p.indexOf('let rot=GUIA')), vai = [...site.matchAll(/\{v:'(\w+)',n:'[^']+',alvo:'([^']+)'/g)];

@@ -136,8 +136,19 @@ Ao clicar em uma folha, a tela compara os dois lados do mesmo fato, como o que o
 
 As alíquotas de 2027 foram conferidas em 29/12/2026: CBS de 10,4% (referência de 10,5% da Resolução do Senado 61/2026, menos 0,1 ponto) e IBS de 0,05% estadual e 0,05% municipal.
 
+## Conferidor de anúncio
+Na tela Travas, a pessoa cola o texto de um anúncio. A IA lista os itens, os brindes e as condições, como prazo e frete. A pessoa confirma a lista e informa o que o estoque separa. O código compara e diz se pode publicar.
+
+- **A IA só lista.** Cada item precisa de um trecho que existe no anúncio, e a quantidade precisa estar no trecho. O que não passa volta uma vez. O que ainda assim não passa fica fora da lista e vira aviso.
+- **Contra esquecimento:** um trecho citado não revela o que a IA deixou de listar. Por isso o código também procura. Frete grátis e prazo que a IA não listou entram na lista, com a marca "achado pelo código". Brinde esquecido vira aviso.
+- **Promessa vaga**, como "brinde surpresa", não vira item. Ela aparece em "O que pede atenção".
+- **Campo vazio nunca passa.** Enquanto falta uma informação, a tela não diz que pode publicar.
+- **Sem IA, também funciona:** a pessoa preenche a lista à mão, e a comparação é a mesma.
+- **Privacidade:** o site não guarda o texto do anúncio. Ele vai para a IA do Google, que no plano grátis pode usar o que recebe para melhorar os produtos dela. Por isso, cole só texto que será público, sem dado de cliente. O navegador guarda só dois números: quantos anúncios foram conferidos e quantos tinham promessa descoberta.
+- **Limite:** a qualidade da leitura em anúncios reais ainda precisa ser medida.
+
 ## Teste da IA pelo visitante
-Na tela Agente, o visitante escreve uma reclamação, e a IA lê na hora. O site não guarda a chave: ele manda a mensagem a um script do Google, que tem a chave nas propriedades e chama o Gemini, no plano grátis.
+Na tela Provas, o visitante escreve uma reclamação, e a IA lê na hora. O site não guarda a chave: ele manda a mensagem a um script do Google, que tem a chave nas propriedades e chama o Gemini, no plano grátis.
 
 - **Mesma conferência:** a pergunta é igual à do site, e um teste compara as duas. O verificador recusa a leitura sem trecho, e a IA tem uma segunda chance.
 - **Para que serve a IA:** o resultado mostra também o que as regras de palavras de `regras.js` entenderiam da mesma frase. Quando as duas acertam, a tela diz que a IA não fez diferença.
@@ -152,7 +163,7 @@ Sem endereço em `ia-site.js`, a caixa não aparece.
 O Início é sempre a mesma tela de quando a pessoa entra, antes ou depois de o agente trabalhar. Os números dele saem só dos registros da loja, sem as mensagens. O que o agente fez, as decisões em aberto e as perguntas ficam na tela Agente. Quem volta ao site entra pelo Início, e o que já foi lido e decidido continua guardado.
 
 ## Guia do site
-O botão "Guia", no alto de todas as telas, visita as 12 telas em 18 paradas. Cada parada destaca uma parte, diz para que serve, mostra o caso do lote aberto e sugere o que experimentar. Ele abre na tela em que a pessoa está, acompanha quem muda de tela pelo menu e não aprova nada por ninguém. O endereço com `#guia` no fim já abre o site com o guia.
+O botão "Guia", no alto de todas as telas, visita as 12 telas em 19 paradas. Cada parada destaca uma parte, diz para que serve, mostra o caso do lote aberto e sugere o que experimentar. Ele abre na tela em que a pessoa está, acompanha quem muda de tela pelo menu e não aprova nada por ninguém. O endereço com `#guia` no fim já abre o site com o guia.
 
 ## Ver em 1 minuto
 No Início, o botão "Ver em 1 minuto" passa por sete passos: leitura, mapa, regiões, trabalho do agente, decisões, correção da causa e trava. Usa a leitura gravada da IA e não aprova nada por você.
@@ -263,6 +274,7 @@ Um Google Forms foi usado para que pessoas escrevessem reclamações e respostas
 - `estilo.css`, `fontes/` e `imagens/`: sistema visual, todo em tons de azul. As fontes são DM Serif Display e Inter, com licença livre incluída. As cenas 3D foram geradas por código para este projeto, e não são fotos
 - `origem.js`: etapas da nota, causas em comum e a comparação dos dois lados
 - `gravacao.js`: leitura real da IA, gravada para o site mostrar sem chamar a IA
+- `anuncio.js`: o Conferidor de anúncio. Tem a pergunta para a IA, a conferência da lista e a comparação
 - `ia-site.js` e `script-google.gs`: teste da IA com a mensagem do visitante. O primeiro guarda só o endereço público do script, e o segundo é o código dele
 - `agente.js`: limites, trabalho do agente e perguntas
 - `canal.js`: canal de mensagens simulado
