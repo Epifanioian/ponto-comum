@@ -101,7 +101,7 @@ ${exemplos.length ? `Correções feitas pela equipe em casos anteriores, para se
   async function ler(msgs, pede, { exemplos = [], dupla = true, bloco = 12, junto = 2, primeira = new Map(), avisa = () => {}, passo = () => {} } = {}) {
     let fim = null;
     async function umBloco(parte, erros, dividir = true) {
-      try { const r = await pede(prompt(parte, { exemplos, erros })); return Array.isArray(r) ? r : []; }
+      try { const r = await pede(prompt(parte, { exemplos, erros }), undefined, { msgs: parte, erros }); return Array.isArray(r) ? r : []; }
       catch (e) {
         if (!DE_UM_BLOCO.includes(e?.code)) throw e;
         const salvos = resgatar(e.text); if (salvos.length || !dividir || parte.length < 2) return salvos;

@@ -520,6 +520,32 @@ t('visual: toda cor da página é azul ou neutra, e os textos pequenos passam no
   const L = h => rgb(h).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0), k = (a, b2) => { const [x, y] = [L(a), L(b2)].sort((m, n) => n - m); return (x + .05) / (y + .05); }, v = n => css.match(new RegExp(`--${n}:(#[0-9a-f]{6})`))[1];
   for (const [a, f] of [['texto-aux', 'color-background'], ['texto-aux', 'color-surface-soft'], ['color-accent-dark', 'color-surface-soft'], ['erro', 'color-surface-soft'], ['color-primary', 'color-accent']]) assert.ok(k(v(a), v(f)) >= 4.5, `${a} sobre ${f}`);
 });
+// O script do Google roda aqui com os serviços dele imitados.
+const scriptGoogle = (respostas, props = { CHAVE: 'chave-falsa' }) => {
+  const idas = [], cache = {}, log = [], S = {
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: x => ({ setMimeType: () => JSON.parse(x) }) },
+    UrlFetchApp: { fetch: (u, o) => { idas.push({ u, o }); const r = respostas[Math.min(idas.length, respostas.length) - 1]; return { getResponseCode: () => r.c ?? 200, getContentText: () => r.c ? 'erro' : JSON.stringify({ candidates: [{ content: { parts: [{ text: typeof r === 'string' ? r : JSON.stringify(r) }] } }] }) }; } },
+  }, f = new Function(...Object.keys(S), 'console', fs.readFileSync('script-google.gs', 'utf8') + '\nreturn { doPost, doGet, pergunta, testar, POR_MINUTO, POR_DIA };')(...Object.values(S), { log: x => log.push(x) });
+  return { ...f, idas, props, cache, log, manda: x => f.doPost({ postData: { contents: typeof x === 'string' ? x : JSON.stringify(x) } }) };
+};
+const MV = { id: 'v1', comprou: [{ nome: 'Capinha', qtd: 2 }], texto: 'Comprei duas capinhas e só veio uma.' }, RV = [{ id: 'v1', pessoa: false, problemas: [{ tipo: 'faltou_item', trecho: 'só veio uma', qtd_recebida: 1 }] }];
+t('teste do visitante: o script faz a mesma pergunta que o site, e a chave não está em nenhum arquivo', () => {
+  const g = scriptGoogle([RV]), m = [{ ...MV, texto: MV.texto + ' Meu e-mail é a@b.com' }]; for (const e of ['', 'v1: faltou o trecho']) assert.equal(g.pergunta(m, e), L.prompt(m, { erros: e }));
+  for (const f of ['script-google.gs', 'ia-site.js', 'index.html']) assert.ok(!/AIza[\w-]{20}|AQ\.[\w-]{20}/.test(fs.readFileSync(f, 'utf8')), f);
+  const r = g.manda({ msgs: [MV] }); assert.equal(r.r[0].problemas[0].qtd_recebida, 1); assert.equal(g.idas[0].o.headers['x-goog-api-key'], 'chave-falsa'); assert.ok(!g.idas[0].u.includes('chave')); assert.ok(!JSON.stringify(r).includes('chave-falsa'));
+  assert.deepEqual(g.doGet(), { ok: true, nome: 'Reencanto', chave: true });
+});
+t('teste do visitante: o script recusa abuso, respeita os tetos e explica cada falha', () => {
+  const g = scriptGoogle([RV]), vai = (r, p) => scriptGoogle(r, p).manda({ msgs: [MV] }); for (const x of ['isto não é json', {}, { msgs: [] }, { msgs: [{ ...MV, texto: 'x'.repeat(401) }] }, { msgs: Array(13).fill(MV) }]) assert.equal(g.manda(x).code, 'entrada'); assert.equal(g.idas.length, 0);
+  const hoje = new Date().toISOString().slice(0, 10); assert.equal(vai([RV], { CHAVE: 'k', USO: hoje + ' ' + g.POR_DIA }).code, 'limite_do_dia'); assert.ok(vai([RV], { CHAVE: 'k', USO: '2020-01-01 999' }).r);
+  let n = 0; while (g.manda({ msgs: [MV] }).r) n++; assert.ok(n >= g.POR_MINUTO && n < 2 * g.POR_MINUTO); assert.equal(g.manda({ msgs: [MV] }).code, 'muitos_agora');
+  assert.match(vai([{ c: 429 }, RV]).modelo, /3\.1/); const q = scriptGoogle([{ c: 429 }, RV]); assert.equal(q.manda({ msgs: [MV], fixo: true }).code, 'limite_do_dia'); assert.equal(q.idas.length, 1);
+  assert.equal(vai([{ c: 403 }]).code, 'chave_recusada'); assert.equal(vai([RV], {}).code, 'sem_chave'); assert.equal(vai(['uma receita de bolo']).code, 'invalid_json');
+  const s = vai([[{ id: 'v1', receita: 'bolo', problemas: [{ tipo: 'nota', trecho: 'y'.repeat(900), extra: 1 }] }, { id: 'outro' }]]); assert.equal(s.r.length, 1); assert.ok(!JSON.stringify(s).includes('bolo')); assert.equal(s.r[0].problemas[0].trecho.length, 400);
+  const v = scriptGoogle([[{ ...RV[0], id: 't1' }]]); v.testar(); assert.match(v.log.join(), /DEU CERTO/); const f = scriptGoogle([RV], {}); f.testar(); assert.match(f.log.join(), /falta a propriedade CHAVE/);
+});
 t('guia do site: visita todas as telas do menu, e tudo o que ele destaca existe na página', () => {
   const p = fs.readFileSync('index.html', 'utf8'), telas = eval(p.match(/const TELAS=(\[[^\]]*\])/)[1]), site = p.slice(p.indexOf('const SITE=['), p.indexOf('let rot=GUIA')), vai = [...site.matchAll(/\{v:'(\w+)',n:'[^']+',alvo:'([^']+)'/g)];
   assert.deepEqual([...new Set(vai.map(x => x[1]))].sort(), [...telas].sort()); assert.equal(vai.length, site.split("{v:'").length - 1);

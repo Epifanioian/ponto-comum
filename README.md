@@ -4,6 +4,8 @@
 
 **Aplicativo:** https://epifanioian.github.io/reencanto/ · [Guia do site](https://epifanioian.github.io/reencanto/#guia), que visita e explica cada parte · [O que a IA errou, e o que mudou](https://epifanioian.github.io/reencanto/como-fiz.html) · [Detalhes](DETALHES.md)
 
+**Teste a IA ao vivo:** na tela [Agente](https://epifanioian.github.io/reencanto/#agente), escreva uma reclamação e veja a leitura e a conferência. Não precisa de login.
+
 Projeto individual de demonstração. O exemplo usa dados fictícios, e o método foi testado em pedidos reais de uma base pública.
 
 ## O problema
@@ -69,7 +71,7 @@ O teste também mudou o projeto: mostrou que um grupo com poucas queixas pode pa
 
 **Onde a IA não faz diferença:** nas 40 mensagens do exemplo, regras sem IA empatam com ela. A vantagem aparece quando o cliente escreve de um jeito novo.
 
-O projeto tem **107 testes automáticos**.
+O projeto tem **109 testes automáticos**.
 
 ## Como a IA é conferida
 1. Ela cita o trecho que prova cada leitura, e o código recusa o que não existe na mensagem.
@@ -104,6 +106,6 @@ Cada sistema tem um conector em `api/conectores.js`, e o canal de mensagens fica
 - Nos pedidos reais, foram só 35 alertas em 8 meses, e os comentários foram lidos sem IA.
 - A prova cega e o gabarito dela foram escritos por IA. Os comentários reais foram comparados com o registro de entrega, e não com a leitura de uma pessoa.
 - Ter algo em comum é pista, e não prova. Em lotes pequenos, o agente costuma ficar calado.
-- No site, a IA não roda ao vivo. O exemplo mostra uma leitura real, gravada em 29/12/2026.
+- O exemplo mostra uma leitura real da IA, gravada em 29/12/2026. Ao vivo, o site lê só a mensagem que o visitante escreve, com outra IA (Gemini, no plano grátis) e um limite por dia.
 
 A lista completa está em [DETALHES.md](DETALHES.md).

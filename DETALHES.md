@@ -136,6 +136,16 @@ Ao clicar em uma folha, a tela compara os dois lados do mesmo fato, como o que o
 
 As alíquotas de 2027 foram conferidas em 29/12/2026: CBS de 10,4% (referência de 10,5% da Resolução do Senado 61/2026, menos 0,1 ponto) e IBS de 0,05% estadual e 0,05% municipal.
 
+## Teste da IA pelo visitante
+Na tela Agente, o visitante escreve uma reclamação, e a IA lê na hora. O site não guarda a chave: ele manda a mensagem a um script do Google, que tem a chave nas propriedades e chama o Gemini, no plano grátis.
+
+- **Mesma conferência:** a pergunta é igual à do site, e um teste compara as duas. O verificador recusa a leitura sem trecho, e a IA tem uma segunda chance.
+- **Contra abuso:** o script monta a pergunta sozinho, aceita só mensagens curtas, devolve só os campos conhecidos e tem teto por minuto e por dia.
+- **Privacidade:** e-mail, telefone, CPF e CNPJ são trocados antes de sair do navegador. A tela pede para não escrever dados reais, porque o plano grátis permite ao Google usar os textos.
+- **Limite:** aqui a IA lê uma vez, e não duas. Os resultados das provas valem para a IA usada nelas, e não para o Gemini.
+
+Sem endereço em `ia-site.js`, a caixa não aparece.
+
 ## Início e Agente
 O Início é sempre a mesma tela de quando a pessoa entra, antes ou depois de o agente trabalhar. Os números dele saem só dos registros da loja, sem as mensagens. O que o agente fez, as decisões em aberto e as perguntas ficam na tela Agente. Quem volta ao site entra pelo Início, e o que já foi lido e decidido continua guardado.
 
@@ -251,6 +261,7 @@ Um Google Forms foi usado para que pessoas escrevessem reclamações e respostas
 - `estilo.css`, `fontes/` e `imagens/`: sistema visual, todo em tons de azul. As fontes são DM Serif Display e Inter, com licença livre incluída. As cenas 3D foram geradas por código para este projeto, e não são fotos
 - `origem.js`: etapas da nota, causas em comum e a comparação dos dois lados
 - `gravacao.js`: leitura real da IA, gravada para o site mostrar sem chamar a IA
+- `ia-site.js` e `script-google.gs`: teste da IA com a mensagem do visitante. O primeiro guarda só o endereço público do script, e o segundo é o código dele
 - `agente.js`: limites, trabalho do agente e perguntas
 - `canal.js`: canal de mensagens simulado
 - `mediacao.js`: fila da Mediação, sinais de risco, direitos do cliente, conta dos processos e lista de canais

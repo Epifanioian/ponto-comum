@@ -286,3 +286,8 @@ button.fo:hover{transform:translateY(-4px)}button.fo[aria-pressed=true]{backgrou
 [data-v=agente]>#mesa{margin-top:0}#resu.sec>div>h1{font-size:var(--text-h2);line-height:1.15}
 #menu .m{display:flex;align-items:center;padding:0;min-height:36px;text-decoration:none;border-radius:var(--radius-xs)}
 #menu .sm6{display:none}@media(max-width:760px){#menu nav>.lg6{display:none}#menu .mais .sm6{display:flex}}
+/* teste do visitante com a IA */
+#tst{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px 64px;border-top:1px solid var(--lin);padding-top:48px}#tst[hidden]{display:none}#tst h2{line-height:1.15;margin-bottom:12px}#tst>div>p{color:var(--mut)}
+#tsf label{display:block;font-weight:500;margin-bottom:8px}#tsf select,#tsf textarea{width:100%;box-sizing:border-box;margin-bottom:16px}#tsf textarea{resize:vertical;min-height:96px}#tsf>.mut{margin:0 0 16px;max-width:64ch}#tsr{margin-top:24px}#tsr:empty{display:none}
+.tsl{list-style:none;margin:0 0 16px;padding:0}.tsl li{border-top:1px solid var(--lin);padding:20px 0}.tsl h3{margin:8px 0 4px}.tsl p{margin:0;max-width:64ch;overflow-wrap:anywhere}
+@media(max-width:900px){#tst{grid-template-columns:minmax(0,1fr)}}
