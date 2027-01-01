@@ -2,7 +2,7 @@
 
 **Encontre o cliente insatisfeito antes que ele reclame.** Um agente de IA que lê as reclamações de uma loja virtual, acha a causa em comum, avisa quem teve o mesmo problema e ficou calado, e impede o erro de voltar.
 
-**Aplicativo:** https://epifanioian.github.io/ponto-comum/ · [Guia do site](https://epifanioian.github.io/ponto-comum/#guia), que visita e explica cada parte · [O que a IA errou, e o que mudou](https://epifanioian.github.io/ponto-comum/como-fiz.html) · [Detalhes](DETALHES.md)
+**Aplicativo:** https://epifanioian.github.io/reencanto/ · [Guia do site](https://epifanioian.github.io/reencanto/#guia), que visita e explica cada parte · [O que a IA errou, e o que mudou](https://epifanioian.github.io/reencanto/como-fiz.html) · [Detalhes](DETALHES.md)
 
 Projeto individual de demonstração. O exemplo usa dados fictícios, e o método foi testado em pedidos reais de uma base pública.
 
@@ -77,7 +77,7 @@ O projeto tem **107 testes automáticos**.
 3. Ela pode dizer que não sabe. Aí o agente pergunta ao cliente.
 4. Ordem escrita por um cliente não aprova nada.
 
-Exemplos do que deu errado e do que mudou estão em [O que a IA errou](https://epifanioian.github.io/ponto-comum/como-fiz.html).
+Exemplos do que deu errado e do que mudou estão em [O que a IA errou](https://epifanioian.github.io/reencanto/como-fiz.html).
 
 ## Rodar
 ```
