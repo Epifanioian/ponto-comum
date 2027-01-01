@@ -52,7 +52,7 @@
 <div class="ms2"><div id="msv" aria-label="Decisões que esperam a Mediação"></div><div><ol id="trilha" aria-label="O que o agente fez"></ol><div id="msx"></div></div></div>
 <div class="nums" id="msn"></div></div>
 <div id="resu" class="quad sec" hidden></div>
-<div class="sec" id="tst" hidden><div><h2>Teste a IA com a sua mensagem</h2><p>Escreva como um cliente que teve um problema. A IA lê na hora, e o código confere.</p></div><form id="tsf"><label for="tsp">Quem está reclamando</label><select id="tsp"></select><label for="tsm">A mensagem do cliente</label><textarea id="tsm" rows="3" maxlength="400" placeholder="Comprei duas capinhas e só veio uma."></textarea><p class="mut">Não escreva nome, telefone nem dados reais. O texto vai para a IA do Google, no plano grátis, e pode ser usado para melhorar os produtos dela.</p><div class="lin"><button class="pri" id="tsb">Ler com a IA</button></div><div id="tsr" aria-live="polite"></div></form></div>
+<div class="sec" id="tst" hidden><div><h2>Teste a IA com a sua mensagem</h2><p>Escreva como um cliente que teve um problema, ou escolha um exemplo.</p><ol class="tsq"><li><b>A IA lê</b> e mostra o trecho que prova</li><li><b>O código confere</b> com o que foi comprado</li><li><b>O agente procura</b> quem tem o mesmo problema</li></ol></div><form id="tsf"><div id="tsx" role="group" aria-label="Exemplos prontos"></div><label for="tsp">Quem está reclamando</label><select id="tsp"></select><label for="tsm">A mensagem do cliente</label><textarea id="tsm" rows="3" maxlength="400" placeholder="Escreva aqui o que aconteceu com o pedido"></textarea><div class="tsl2"><button class="pri" id="tsb">Ler com a IA</button><span class="mut">Use só dados inventados.</span><span class="mut" id="tsn">0 de 400</span></div><div id="tsr" aria-live="polite"></div></form></div>
 <div class="sec" id="perg" hidden><div><h2>Pergunte ao agente</h2><p>Ele consulta o lote e responde só com o que encontrou. Aqui, ele não muda nada.</p></div><div><div id="pgs"></div><form id="pgf"><label for="pgt" class="mut">Ou escreva a sua pergunta</label><div class="lin"><input id="pgt" maxlength="300" autocomplete="off" placeholder="Por que o pedido P1123 reclamou?"><button class="pri">Perguntar</button></div></form><p class="mut" id="pgn" hidden>Aqui, as perguntas prontas são respondidas pelo código. A pergunta livre usa a IA e funciona na versão que roda no Claude.</p><div id="pgr" aria-live="polite"></div></div></div><div class="card" id="secTrv" hidden></div>
 <div class="sec" id="hojeS"><h2 id="hojeT">O que mais resolver hoje</h2><div id="tot"></div><div id="prio"></div></div>
 </section>
@@ -930,7 +930,10 @@ const ini=(d,volta)=>{try{if(d?.v===3){const mesmo=d.b||d.exv===EXV;if(d.b)b=d.b
 // ---------- teste do visitante: a mensagem vai para um script do Google, que guarda a chave ----------
 const TESTE=!window.claude&&/^https:\/\/script\.google\.com\/.+\/exec$/.test(typeof IA_SITE==='string'?IA_SITE:'');
 const PEDT=[['P1126','comprou 2 capinhas na oferta “Leve 2, pague 1”'],['P1103','pedido levado pela Transportadora 2, para PE'],['P1014','comprou uma mochila']];
-const ERROT={muitos_agora:'Muita gente está testando agora. Espere um minuto e tente de novo.',limite_do_dia:'O limite grátis de hoje acabou. O exemplo pronto, acima, mostra uma leitura feita pela IA.',entrada:'Escreva pelo menos uma frase curta, com até 400 letras.'};
+const EXT=[['Faltou item','P1126','Comprei duas capinhas e só veio uma.'],['Com ironia','P1103','Parabéns pela rapidez, hein? Três semanas e nem sinal da mochila.'],['Mensagem vaga','P1014','Chegou, mas tem um problema. Me chamem, por favor.']];
+// Mostra a mensagem com o trecho da prova marcado.
+const marcaT=(t,trs)=>{let o=h(t);for(const x of trs){const q=h(x),k=o.toLowerCase().indexOf(q.toLowerCase());if(q&&k>=0)o=o.slice(0,k)+'<mark>'+o.slice(k,k+q.length)+'</mark>'+o.slice(k+q.length)}return o};
+const ERROT={muitos_agora:'Muita gente está testando agora. Espere um minuto e tente de novo.',limite_do_dia:'O limite grátis de hoje acabou. O exemplo pronto, acima, mostra uma leitura feita pela IA.',entrada:'O campo está vazio ou curto demais. Escreva uma frase ou escolha um exemplo acima.'};
 async function pedeGoogle(msgs,erros,fixo){
   const c=new AbortController,r=setTimeout(()=>c.abort(),45000);
   try{const d=await(await fetch(IA_SITE,{method:'POST',body:JSON.stringify({msgs:msgs.map(m=>({id:m.id,texto:L.mascarar(m.texto),comprou:(m.comprou||[]).map(i=>({nome:i.nome,qtd:i.qtd}))})),erros,fixo}),signal:c.signal})).json();if(d.code)throw{code:d.code};return d}
@@ -939,19 +942,24 @@ async function pedeGoogle(msgs,erros,fixo){
 if(TESTE){
   $('tst').hidden=false;$('tsp').innerHTML=PEDT.map(([p,t])=>`<option value="${p}">${p}: ${t}</option>`).join('');
   const gr=Alcance.analisar(bEx,Gravacao.certas.map(x=>({pedido:bEx.mensagens.find(m=>m.id===x.id)?.pedido,r:x})),{min:3,p:5});
-  $('tsf').onsubmit=async e=>{
-    e.preventDefault();const texto=$('tsm').value.trim(),id=$('tsp').value,ped=bEx.pedidos.find(p=>p.pedido===id);if(texto.length<5){$('tsr').innerHTML=`<p class="mut">${ERROT.entrada}</p>`;return}
-    $('tsb').disabled=true;$('tsb').textContent='Lendo…';$('tsr').innerHTML='<p class="mut">A IA está lendo. Costuma levar alguns segundos.</p>';const m={id:'v1',texto,comprou:ped.itens},t0=Date.now();let modelo='',recusas=[];
+  const ja=new Map;let lendo=false; // a mesma mensagem não gasta o limite duas vezes
+  $('tsx').innerHTML='<span>Exemplos</span>'+EXT.map((x,i)=>`<button type="button" data-i="${i}">${x[0]}</button>`).join('');
+  const conta=()=>{$('tsn').textContent=`${$('tsm').value.length} de 400`};$('tsm').oninput=conta;
+  $('tsx').onclick=e=>{const x=EXT[e.target.dataset.i];if(!x||lendo)return;$('tsp').value=x[1];$('tsm').value=x[2];conta();leV()};
+  $('tsf').onsubmit=e=>{e.preventDefault();leV()};
+  async function leV(){
+    if(lendo)return;const texto=$('tsm').value.trim(),id=$('tsp').value,ped=bEx.pedidos.find(p=>p.pedido===id),qtd=ped.itens.reduce((s,i)=>s+i.qtd,0);if(texto.length<5){$('tsr').innerHTML=`<p class="tsa">${ERROT.entrada}</p>`;$('tsm').focus();return}
+    const ch=id+'|'+texto;if(ja.has(ch)){$('tsr').innerHTML=ja.get(ch);return}
+    lendo=true;$('tsb').disabled=true;$('tsb').textContent='Lendo…';$('tsr').innerHTML='<p class="tsa">A IA está lendo…</p>';const t0=Date.now();let modelo='',recusas=[],ok=false;
     try{
-      const r=await L.ler([m],async(_,__,x)=>{const d=await pedeGoogle(x.msgs,x.erros);modelo=d.modelo;return d.r},{dupla:false,avisa:(n,t,ok,mal)=>{for(const v of mal.values())recusas.push(v.join(' ').replace(/\b([a-z_]+):/g,(t,k)=>L.CURTO[k]?L.CURTO[k]+':':t))}});if(r.erro)throw r.erro;
-      const c=r.certas.get('v1'),li=(q,k,x)=>`<li><b class="tq${q==='IA'?' ia':''}">${q}</b><h3>${k}</h3><p>${x}</p></li>`,g=c?.problemas.map(p=>gr.find(s=>s.tipo===p.tipo&&[...s.avisar,...s.reclamaram,...s.bem].includes(id))).find(Boolean);
-      $('tsr').innerHTML='<ol class="tsl">'+(c?li('IA',c.problemas.length?'Entendeu: '+h(c.problemas.map(p=>L.CURTO[p.tipo]+(p.tipo==='faltou_item'?`, chegou ${p.qtd_recebida} de ${ped.itens.reduce((s,i)=>s+i.qtd,0)}`:p.valor!=null?`, ${R(p.valor)}`:'')).join('; ')):'Nenhum problema em aberto',c.problemas.length?c.problemas.map(p=>`O trecho que prova: “${h(p.trecho)}”`).join('<br>'):`O trecho que mostra: “${h(c.trecho_sem_problema)}”`)
-        +li('Código','Conferiu a leitura',(recusas.length?`Recusou a primeira: ${h(recusas[0])} A IA leu de novo, e a segunda passou.`:'O trecho existe na mensagem, e a leitura combina com a compra.'))
-        +(g?li('Código','Achou outros com o mesmo problema',`O pedido ${id} está entre os ${g.onde}: ${g.reclamaram.length} de ${g.total} já reclamaram. Com esta mensagem, seriam ${g.reclamaram.length+(g.reclamaram.includes(id)?0:1)}.`):c.problemas.length?li('Código','Não achou um grupo','Neste pedido, a queixa não combina com nenhuma falha em comum. Ela segue sozinha para a Mediação.'):'')
-        :li('IA','Não teve certeza, e não adivinhou',`${h(r.pessoa.get('v1')||'A mensagem deixou dúvida.')} Uma pessoa lê e pergunta ao cliente.`))+`</ol><p class="mut">Lida por ${h(modelo.replace(/^gemini-/,'Gemini ').replace(/-/g,' '))}, em ${((Date.now()-t0)/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})} s. Aqui ela lê uma vez só. No exemplo pronto, cada mensagem foi lida duas vezes, por outra IA. Nada foi guardado neste site.</p>`;
-    }catch(x){$('tsr').innerHTML=`<p class="mut">${ERROT[x?.code]||'A IA não respondeu agora. Tente de novo em alguns minutos.'}</p>`}
-    $('tsb').disabled=false;$('tsb').textContent='Ler com a IA';
-  };
+      const r=await L.ler([{id:'v1',texto,comprou:ped.itens}],async(_,__,x)=>{const d=await pedeGoogle(x.msgs,x.erros);modelo=d.modelo;return d.r},{dupla:false,avisa:(n,t,a,mal)=>{for(const v of mal.values())recusas.push(v.join(' ').replace(/\b([a-z_]+):/g,(t,k)=>L.CURTO[k]?L.CURTO[k]+':':t))}});if(r.erro)throw r.erro;
+      const c=r.certas.get('v1'),ps=c?.problemas||[],g=ps.map(p=>gr.find(s=>s.tipo===p.tipo&&[...s.avisar,...s.reclamaram,...s.bem].includes(id))).find(Boolean),li=(q,k,x)=>`<li><b class="tq${q==='IA'?' ia':''}">${q}</b><div><h3>${k}</h3><p>${x}</p></div></li>`;
+      const oque=ps.map(p=>L.CURTO[p.tipo]+(p.tipo==='faltou_item'?`, chegou ${p.qtd_recebida} de ${qtd}`:p.valor!=null?`, ${R(p.valor)}`:'')).join(' e '),tit=!c?'Não teve certeza, e não adivinhou':ps.length?oque[0].toUpperCase()+oque.slice(1):'Nenhum problema em aberto';
+      $('tsr').innerHTML=`<div class="tsc"><span class="tq ia">IA</span><strong>${h(tit)}</strong><blockquote>${marcaT(L.mascarar(texto),c?ps.length?ps.map(p=>p.trecho):[c.trecho_sem_problema]:[])}</blockquote>${c?'':`<p>${h(r.pessoa.get('v1')||'A mensagem deixou dúvida.')}</p>`}</div><ol class="tsl">`+(c?li('Código','Conferiu a leitura',recusas.length?`Recusou a primeira. ${h(recusas[0][0].toUpperCase()+recusas[0].slice(1))} A IA leu de novo, e a segunda passou.`:'O trecho está mesmo na mensagem, e a leitura combina com a compra.')
+        +(g?li('Código','Achou outros com o mesmo problema',`${g.reclamaram.length} de ${g.total} pedidos ${g.onde} já reclamaram. Este seria mais um, e o alerta alcança quem ficou calado.`):ps.length?li('Código','Não achou um grupo','A queixa não combina com nenhuma falha em comum. Ela segue sozinha para a Mediação.'):''):li('Pessoa','A Mediação pergunta ao cliente','Na dúvida, uma pessoa assume, em vez de a IA arriscar.'))+`</ol><p class="mut">Lida na hora pelo Gemini, em ${((Date.now()-t0)/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})} s.</p>`;ja.set(ch,$('tsr').innerHTML);
+    }catch(x){$('tsr').innerHTML=`<p class="tsa">${ERROT[x?.code]||'A IA não respondeu agora. Tente de novo em alguns minutos.'}</p>`}
+    lendo=false;$('tsb').disabled=false;$('tsb').textContent='Ler com a IA';
+  }
 }
 const H=window.claude?.hot;H?.snapshot?.(foto);
 let est=null;try{est=JSON.parse(localStorage.getItem('nf-estado'))}catch(e){}

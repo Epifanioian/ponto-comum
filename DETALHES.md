@@ -141,7 +141,8 @@ Na tela Agente, o visitante escreve uma reclamação, e a IA lê na hora. O site
 
 - **Mesma conferência:** a pergunta é igual à do site, e um teste compara as duas. O verificador recusa a leitura sem trecho, e a IA tem uma segunda chance.
 - **Contra abuso:** o script monta a pergunta sozinho, aceita só mensagens curtas, devolve só os campos conhecidos e tem teto por minuto e por dia.
-- **Privacidade:** e-mail, telefone, CPF e CNPJ são trocados antes de sair do navegador. A tela pede para não escrever dados reais, porque o plano grátis permite ao Google usar os textos.
+- **Privacidade:** e-mail, telefone, CPF e CNPJ são trocados antes de sair do navegador. A tela pede só dados inventados, porque o plano grátis permite ao Google usar os textos para melhorar os produtos dele.
+- **Erro já visto:** em 01/01/2027, com “Chegou, mas sei lá, não era bem isso”, o Gemini respondeu “produto errado” em vez de ter dúvida. O verificador aceitou, porque o trecho existe. Citar um trecho prova a origem, e não o sentido.
 - **Limite:** aqui a IA lê uma vez, e não duas. Os resultados das provas valem para a IA usada nelas, e não para o Gemini.
 
 Sem endereço em `ia-site.js`, a caixa não aparece.
