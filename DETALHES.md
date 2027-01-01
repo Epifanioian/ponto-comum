@@ -145,7 +145,10 @@ Na tela Travas, a pessoa cola o texto de um anúncio. A IA lista os itens, os br
 - **Campo vazio nunca passa.** Enquanto falta uma informação, a tela não diz que pode publicar.
 - **Sem IA, também funciona:** a pessoa preenche a lista à mão, e a comparação é a mesma.
 - **Privacidade:** o site não guarda o texto do anúncio. Ele vai para a IA do Google, que no plano grátis pode usar o que recebe para melhorar os produtos dela. Por isso, cole só texto que será público, sem dado de cliente. O navegador guarda só dois números: quantos anúncios foram conferidos e quantos tinham promessa descoberta.
-- **Limite:** a qualidade da leitura em anúncios reais ainda precisa ser medida.
+- **Número que o texto não diz**, como em "compre 1, leve outro", vira pergunta. A IA sugere a quantidade, e a pessoa confirma.
+- **Prova, em 01/01/2027:** o Gemini leu 30 anúncios inventados, com o gabarito escrito antes de cada leitura. Em 22, a lista saiu igual ao gabarito e sem aviso. Nos outros 8, o conferidor parou e avisou: 5 eram vagos de propósito, e nos outros 3 a cautela foi maior do que a necessária. Nenhuma lista errada passou sem aviso. As respostas estão em `anuncio-prova.js`, e `node testes.js --anuncios` refaz a conta.
+- **O que a prova mudou:** a IA leu quase tudo certo na primeira vez. Quem errava era o verificador, que recusava leituras boas: "garantia de 1 ano" (a IA calculou 365 dias), "24h" (a IA disse 1 dia) e "2 pães" (o nome no singular é "pão"). Três mudanças corrigiram isso, sem mexer na pergunta para a IA.
+- **Limites da prova:** os anúncios foram escritos por IA, e as correções foram feitas depois de ver as 30 leituras. O resultado, portanto, não é uma prova cega. Falta medir com anúncios reais. Em uma das tentativas, o serviço do Google não respondeu, e o anúncio foi lido depois.
 
 ## Teste da IA pelo visitante
 Na tela Provas, o visitante escreve uma reclamação, e a IA lê na hora. O site não guarda a chave: ele manda a mensagem a um script do Google, que tem a chave nas propriedades e chama o Gemini, no plano grátis.
@@ -275,6 +278,7 @@ Um Google Forms foi usado para que pessoas escrevessem reclamações e respostas
 - `origem.js`: etapas da nota, causas em comum e a comparação dos dois lados
 - `gravacao.js`: leitura real da IA, gravada para o site mostrar sem chamar a IA
 - `anuncio.js`: o Conferidor de anúncio. Tem a pergunta para a IA, a conferência da lista e a comparação
+- `anuncio-prova.js`: os 30 anúncios da prova, com o gabarito e as respostas da IA
 - `ia-site.js` e `script-google.gs`: teste da IA com a mensagem do visitante. O primeiro guarda só o endereço público do script, e o segundo é o código dele
 - `agente.js`: limites, trabalho do agente e perguntas
 - `canal.js`: canal de mensagens simulado
